@@ -98,7 +98,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFFF4EBD9),
+        backgroundColor: const Color(0xFF9EC5F8),
         body: SafeArea(
           child: Stack(
             children: [
@@ -577,6 +577,118 @@ class PixelDoorPainter extends CustomPainter {
   bool shouldRepaint(covariant PixelDoorPainter oldDelegate) => oldDelegate.openProgress != openProgress;
 }
 
+class MinecraftSceneryComponent extends PositionComponent {
+  final double groundY;
+
+  MinecraftSceneryComponent({required this.groundY}) : super() {
+    position = Vector2.zero();
+  }
+
+  void _px(Canvas canvas, double x, double y, double w, double h, Color color) {
+    canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
+  }
+
+  void _drawBirchTree(Canvas canvas, double trunkX, double baseY) {
+    const double u = 12;
+    const barkLight = Color(0xFFE5E7EB);
+    const barkShade = Color(0xFFCBD5E1);
+    const barkMark = Color(0xFF27272A);
+    const leafDark = Color(0xFF2E4F21);
+    const leafMid = Color(0xFF3F6B2B);
+    const leafLight = Color(0xFF558B37);
+
+    for (int i = 1; i <= 5; i++) {
+      final y = baseY - i * u;
+      _px(canvas, trunkX, y, u, u, barkLight);
+      _px(canvas, trunkX + u * 0.7, y, u * 0.3, u, barkShade);
+      if (i % 2 == 1) {
+        _px(canvas, trunkX + u * 0.2, y + u * 0.35, u * 0.35, u * 0.16, barkMark);
+      } else {
+        _px(canvas, trunkX + u * 0.45, y + u * 0.45, u * 0.3, u * 0.16, barkMark);
+      }
+    }
+
+    final topY = baseY - 8 * u;
+    final rows = [
+      (-1, 0, 3, leafMid),
+      (-2, 1, 5, leafMid),
+      (-2, 2, 5, leafDark),
+      (-1, 3, 3, leafDark),
+    ];
+    for (final (dx, dy, wBlocks, col) in rows) {
+      for (int b = 0; b < wBlocks; b++) {
+        final bx = trunkX + (dx + b) * u;
+        final by = topY + dy * u;
+        _px(canvas, bx, by, u, u, col);
+        if ((b + dy) % 2 == 0) {
+          _px(canvas, bx + 2, by + 2, u * 0.45, u * 0.45, leafLight);
+        }
+      }
+    }
+  }
+
+  void _drawOakTree(Canvas canvas, double trunkX, double baseY) {
+    const double u = 12;
+    const logMain = Color(0xFF6D4C2F);
+    const logDark = Color(0xFF4E341E);
+    const leafDark = Color(0xFF2B4B1E);
+    const leafMid = Color(0xFF3C6728);
+    const leafLight = Color(0xFF528734);
+
+    for (int i = 1; i <= 4; i++) {
+      final y = baseY - i * u;
+      _px(canvas, trunkX, y, u, u, logMain);
+      _px(canvas, trunkX + u * 0.68, y, u * 0.32, u, logDark);
+      _px(canvas, trunkX + u * 0.2, y + u * 0.2, u * 0.18, u * 0.6, logDark);
+    }
+
+    final topY = baseY - 7.5 * u;
+    final rows = [
+      (-1, 0, 3, leafMid),
+      (-2, 1, 5, leafMid),
+      (-2, 2, 5, leafDark),
+      (-1, 3, 3, leafDark),
+    ];
+    for (final (dx, dy, wBlocks, col) in rows) {
+      for (int b = 0; b < wBlocks; b++) {
+        final bx = trunkX + (dx + b) * u;
+        final by = topY + dy * u;
+        _px(canvas, bx, by, u, u, col);
+        if ((b + dy) % 2 == 1) {
+          _px(canvas, bx + 2, by + 2, u * 0.45, u * 0.45, leafLight);
+        }
+      }
+    }
+  }
+
+  void _drawGrassTuft(Canvas canvas, double x, double baseY, {bool withFlower = false}) {
+    const g1 = Color(0xFF4B7C2A);
+    const g2 = Color(0xFF689F38);
+    _px(canvas, x, baseY - 8, 3, 8, g1);
+    _px(canvas, x + 4, baseY - 11, 3, 11, g2);
+    _px(canvas, x + 8, baseY - 7, 3, 7, g1);
+    if (withFlower) {
+      _px(canvas, x + 3, baseY - 14, 5, 4, const Color(0xFFFACC15));
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+    _drawBirchTree(canvas, 340, groundY);
+    _drawOakTree(canvas, 710, groundY);
+
+    for (final gx in [120.0, 290.0, 410.0, 520.0, 650.0, 790.0, 950.0, 1120.0]) {
+      _drawGrassTuft(
+        canvas,
+        gx,
+        groundY,
+        withFlower: gx == 410.0 || gx == 790.0,
+      );
+    }
+  }
+}
+
 class FloorBlock extends PositionComponent {
   bool visible = true;
   bool falling = false;
@@ -626,10 +738,46 @@ class FloorBlock extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (!visible || size.x <= 0 || alpha <= 0) return;
-    canvas.drawRect(
-      Rect.fromLTWH(-0.6, 0, size.x + 1.2, size.y),
-      Paint()..color = const Color(0xFF18181B).withValues(alpha: alpha),
-    );
+    final a = alpha.clamp(0.0, 1.0);
+    final w = size.x + 1.2;
+    final h = size.y;
+    const px = 8.0;
+
+    final dirtMain = const Color(0xFF6B4423).withValues(alpha: a);
+    final dirtDark = const Color(0xFF4E3018).withValues(alpha: a);
+    final dirtLight = const Color(0xFF82552E).withValues(alpha: a);
+    final grassTop = const Color(0xFF5B8C32).withValues(alpha: a);
+    final grassHighlight = const Color(0xFF74A843).withValues(alpha: a);
+    final grassEdge = const Color(0xFF446B23).withValues(alpha: a);
+
+    canvas.drawRect(Rect.fromLTWH(-0.6, 0, w, h), Paint()..color = dirtMain);
+
+    final cols = (w / px).floor().clamp(1, 220);
+    final rows = (h / px).floor().clamp(2, 40);
+    for (int r = 2; r < rows; r++) {
+      for (int c = 0; c < cols; c++) {
+        final hash = ((r * 37 + c * 17 + baseX.round()) % 11);
+        final rx = -0.6 + c * px;
+        final ry = r * px;
+        if (hash == 0) {
+          canvas.drawRect(Rect.fromLTWH(rx, ry, px, px), Paint()..color = dirtDark);
+        } else if (hash == 5) {
+          canvas.drawRect(Rect.fromLTWH(rx, ry, px, px), Paint()..color = dirtLight);
+        }
+      }
+    }
+
+    final grassH = min(14.0, h);
+    canvas.drawRect(Rect.fromLTWH(-0.6, 0, w, grassH), Paint()..color = grassTop);
+    for (int c = 0; c < cols; c++) {
+      final rx = -0.6 + c * px;
+      if ((c + baseX.round()) % 3 == 0) {
+        canvas.drawRect(Rect.fromLTWH(rx, 0, px, 4), Paint()..color = grassHighlight);
+      }
+      if ((c + baseX.round()) % 4 == 1) {
+        canvas.drawRect(Rect.fromLTWH(rx, grassH - 4, px, 4), Paint()..color = grassEdge);
+      }
+    }
   }
 }
 
@@ -723,10 +871,12 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   }
 
   @override
-  Color backgroundColor() => const Color(0xFFF4EBD9);
+  Color backgroundColor() => const Color(0xFF9EC5F8);
 
   @override
   Future<void> onLoad() async {
+    add(MinecraftSceneryComponent(groundY: groundY));
+
     if (zone == 1) {
       _zone1 = Zone1Controller(this)..load();
     } else if (zone == 2) {
