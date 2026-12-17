@@ -4,6 +4,8 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'zones/zone_1.dart';
+import 'zones/zone_2.dart';
 
 void main() => runApp(const PixelDevilApp());
 
@@ -53,6 +55,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
   ScreenType screen = ScreenType.entry;
   PixelSkin skin = kPixelSkins.first;
   int zone = 1;
+  int gameSessionId = 0;
   String? banner;
   bool showWinOverlay = false;
   late DevilPixelGame game;
@@ -82,6 +85,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
   void startZone(int z) {
     setState(() {
       zone = z;
+      gameSessionId++;
       showWinOverlay = false;
       banner = null;
       screen = ScreenType.play;
@@ -293,8 +297,8 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                 itemBuilder: (_, i) {
                   final z = i + 1;
                   const desc = [
-                    'Maxsus ssenariy: 2-chuqur kengayishi, qaytish va 1s tiklanish',
-                    'Eshikka yaqinlashganda qochadigan finish',
+                    'Masofaga kelganda 1.5s ochilib, keyin yana yo\'lakka qaytuvchi tuzoq',
+                    'Eshik chapda chiqadi, katta chuqur sinadi, zabor chiqib ketgach yer qaytadi',
                     'Kutilmagan sovg\'a yoki troll qutilari',
                     'Bosganda tushib ketadigan pol + nayzalar',
                     'Barcha tuzoqlar va sovg\'alar birga',
@@ -319,7 +323,10 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
 
   Widget _playScreen() => Stack(
         children: [
-          GameWidget(game: game),
+          GameWidget(
+            key: ValueKey('zone_${zone}_$gameSessionId'),
+            game: game,
+          ),
           Positioned(
             top: 10,
             left: 12,
@@ -546,33 +553,102 @@ class PixelDoorPainter extends CustomPainter {
 
 class FloorBlock extends PositionComponent {
   bool visible = true;
+  bool falling = false;
+  double fallVy = 0;
+  double alpha = 1.0;
+
   final double baseX;
+  final double baseY;
   final double baseWidth;
 
   FloorBlock({
     required this.baseX,
-    required double baseY,
+    required this.baseY,
     required this.baseWidth,
     required double height,
   }) : super(position: Vector2(baseX, baseY), size: Vector2(baseWidth, height));
 
-  void setGeometry(double newX, double newWidth) {
-    position.x = newX;
-    size.x = newWidth;
+  void triggerFallAnim() {
+    if (falling || !visible) return;
+    falling = true;
+    fallVy = 45;
   }
 
   void restoreGeometry() {
-    position.x = baseX;
+    position.setValues(baseX, baseY);
     size.x = baseWidth;
     visible = true;
+    falling = false;
+    fallVy = 0;
+    alpha = 1.0;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (falling && visible) {
+      fallVy += 720 * dt;
+      position.y += fallVy * dt;
+      alpha = (alpha - dt * 1.5).clamp(0.0, 1.0);
+      if (position.y > baseY + 180) {
+        visible = false;
+        falling = false;
+      }
+    }
   }
 
   @override
   void render(Canvas canvas) {
-    if (!visible || size.x <= 0) return;
+    if (!visible || size.x <= 0 || alpha <= 0) return;
     canvas.drawRect(
       Rect.fromLTWH(-0.6, 0, size.x + 1.2, size.y),
-      Paint()..color = const Color(0xFF18181B),
+      Paint()..color = const Color(0xFF18181B).withValues(alpha: alpha),
+    );
+  }
+}
+
+class TempWallComponent extends PositionComponent {
+  bool active = false;
+  double timer = 0;
+  final VoidCallback? onExpired;
+
+  TempWallComponent({
+    required super.position,
+    required super.size,
+    this.onExpired,
+  });
+
+  void spawnFor(double seconds) {
+    active = true;
+    timer = seconds;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (active) {
+      timer -= dt;
+      if (timer <= 0) {
+        active = false;
+        timer = 0;
+        onExpired?.call();
+      }
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (!active) return;
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
+      Paint()..color = const Color(0xFF27272A),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
+      Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
     );
   }
 }
@@ -592,22 +668,17 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
 
   late AnimatedHero player;
   late FinishDoorComponent finishDoor;
+  TempWallComponent? z2Wall;
+  Zone1Controller? _zone1;
+  Zone2Controller? _zone2;
+
   final Random _rng = Random();
-  final List<FloorBlock> _blocks = [];
+  final List<FloorBlock> blocks = [];
   final List<SpearBolt> _spears = [];
   final List<SpearPort> _ports = [];
   final List<MysteryBox> _boxes = [];
 
-  // 1-zona ssenariy bosqichlari:
-  // 0: 1-chuqurga kelganda yo'qoladi
-  // 1: 1-chuqurdan o'tgach, 2-chuqurga sakramoqchi bo'lganda bo'shliq kengayadi (1 sakrashda o'tib bo'lmaydi)
-  // 2: Orqaga qaytganda 1 soniya ichida joyiga qaytadi va 1 sakrashda bemalol o'tish mumkin bo'ladi
-  int z1Stage = 0;
-  double _z1RestoreTimer = 0;
-  bool _z1Restoring = false;
-
   double _spearCooldown = 0;
-  double _dodgeCooldown = 0;
   bool left = false;
   bool right = false;
   bool frozen = false;
@@ -628,30 +699,13 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
 
   @override
   Future<void> onLoad() async {
-    // 1-zona bloklari (boshlanishida choklarsiz bitta uzluksiz yer ko'rinishida):
-    // [0] : 0..240
-    // [1] : 240..325 (1-tushib ketadigan yer)
-    // [2] : 325..465 (oraliq yer)
-    // [3] : 465..545 (2-tushib ketadigan yer)
-    // [4] : 545..1400 (oxirigacha yer; 2-chuqur kengayganda boshlanishi 685 ga siljiydi)
     if (zone == 1) {
-      const defs = [
-        (0.0, 240.0),
-        (240.0, 85.0),
-        (325.0, 140.0),
-        (465.0, 80.0),
-        (545.0, 855.0),
-      ];
-      for (final (bx, bw) in defs) {
-        final blk = FloorBlock(baseX: bx, baseY: groundY, baseWidth: bw, height: 260);
-        _blocks.add(blk);
-        add(blk);
-      }
-      finishDoor = FinishDoorComponent(position: Vector2(840, groundY - 76), size: Vector2(56, 76));
-      add(finishDoor);
+      _zone1 = Zone1Controller(this)..load();
+    } else if (zone == 2) {
+      _zone2 = Zone2Controller(this)..load();
     } else {
-      final blk = FloorBlock(baseX: 0, baseY: groundY, baseWidth: 1400, height: 260);
-      _blocks.add(blk);
+      final blk = FloorBlock(baseX: 0, baseY: groundY, baseWidth: 1500, height: 260);
+      blocks.add(blk);
       add(blk);
 
       finishDoor = FinishDoorComponent(position: Vector2(820, groundY - 76), size: Vector2(56, 76));
@@ -677,8 +731,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
 
   bool isGroundSolidAt(double footX, double footY) {
     if (footY < groundY - 6 || footY > groundY + 18) return false;
-    for (final blk in _blocks) {
-      if (blk.visible && blk.size.x > 0) {
+    for (final blk in blocks) {
+      if (blk.visible && !blk.falling && blk.size.x > 0) {
         if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
           return true;
         }
@@ -708,10 +762,9 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     player.vy = 0;
 
     if (zone == 1) {
-      // 2-chuqur kengaygan bosqichga yetib borgan bo'lsa, qayta tirilganda ham kengaygan holda qoladi
-      if (z1Stage >= 1 && z1Stage < 2) {
-        _expandSecondGap();
-      }
+      _zone1?.reset();
+    } else if (zone == 2) {
+      _zone2?.reset();
     } else {
       for (final s in _spears) {
         s.removeFromParent();
@@ -720,57 +773,14 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     }
   }
 
-  void _expandSecondGap() {
-    if (_blocks.length < 5) return;
-    _blocks[3].visible = false;
-    // Chuqur 465 dan 685 gacha kengayadi (~220px) — 1 sakrashda o'tib bo'lmaydigan masofa
-    _blocks[4].setGeometry(685.0, 715.0);
-  }
-
-  void _startRestoreSecondGap() {
-    if (_z1Restoring) return;
-    _z1Restoring = true;
-    _z1RestoreTimer = 1.0; // 1 soniyadan keyin joyiga qaytadi
-    onBanner?.call('Orqaga qaytdi! 1 soniyada joyiga qaytadi...');
-  }
-
   @override
   void update(double dt) {
     super.update(dt);
-    if (_dodgeCooldown > 0) _dodgeCooldown -= dt;
 
-    if (_z1Restoring) {
-      _z1RestoreTimer -= dt;
-      if (_z1RestoreTimer <= 0) {
-        _z1Restoring = false;
-        z1Stage = 2;
-        // Asl holat: [3] 465..545 ko'rinadi, [4] 545..1400 joyiga qaytadi -> 1 sakrashda bemalol o'tish mumkin
-        _blocks[3].restoreGeometry();
-        _blocks[4].restoreGeometry();
-        onBanner?.call('Joyiga qaytdi! Endi sakrab o\'ting!');
-      }
-    }
-
-    if (zone == 1 && !finished) {
-      final centerX = player.position.x + player.size.x * 0.5;
-      final goingLeft = left && !right;
-
-      // 1) 1-chuqurga kelganda yer yo'qoladi
-      if (z1Stage == 0 && centerX >= 235) {
-        _blocks[1].visible = false;
-      }
-
-      // 2) 1-chuqurdan o'tib, 2-chuqur oldidan sakraganda bo'shliq kengayadi (1 sakrashda o'tib bo'lmaydi)
-      if (z1Stage == 0 && centerX >= 435 && !player.grounded) {
-        z1Stage = 1;
-        _expandSecondGap();
-        onBanner?.call('Chuqur kengayib ketdi! 1 sakrashda o\'tib bo\'lmaydi!');
-      }
-
-      // 3) Kengaygan joydan sakrab/harakatlanib orqaga qaytganda 1 soniyada joyiga qaytadi
-      if (z1Stage == 1 && !_z1Restoring && goingLeft && centerX <= 462) {
-        _startRestoreSecondGap();
-      }
+    if (zone == 1) {
+      _zone1?.update(dt);
+    } else if (zone == 2) {
+      _zone2?.update(dt);
     }
 
     if (_ports.isNotEmpty && !finished) {
@@ -790,12 +800,6 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
 
     final pRect = Rect.fromLTWH(player.position.x, player.position.y, player.size.x, player.size.y);
     final fRect = Rect.fromLTWH(finishDoor.position.x, finishDoor.position.y, finishDoor.size.x, finishDoor.size.y);
-
-    if ((zone == 2 || zone == 5) && !finished && _dodgeCooldown <= 0 && pRect.inflate(38).overlaps(fRect)) {
-      _dodgeCooldown = 1.1;
-      finishDoor.position.x = finishDoor.position.x > 600 ? 210 : 820;
-      onBanner?.call('Eshik qochib ketdi! Quving!');
-    }
 
     for (final b in List<MysteryBox>.from(_boxes)) {
       if (!b.opened && pRect.overlaps(Rect.fromLTWH(b.position.x, b.position.y, b.size.x, b.size.y))) {
@@ -818,13 +822,14 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
         respawnPlayer();
         return;
       }
-      if (bolt.position.x < -80 || bolt.position.x > 1350) {
+      if (bolt.position.x < -80 || bolt.position.x > 1450) {
         bolt.removeFromParent();
         _spears.remove(bolt);
       }
     }
 
-    if (!finished && pRect.overlaps(fRect)) {
+    final canFinish = zone != 2 || (_zone2?.canFinish ?? false);
+    if (!finished && canFinish && pRect.overlaps(fRect)) {
       finished = true;
       onZoneFinished?.call();
     }
@@ -853,7 +858,7 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
 
   void jump() {
     if (grounded && !game.frozen && !game.finished) {
-      vy = -365;
+      vy = -315;
       grounded = false;
     }
   }
@@ -885,7 +890,24 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       animTimer = 0;
     }
 
-    position.x = (position.x + dir * 215 * game.speedMult * dt).clamp(10, 1100);
+    final prevX = position.x;
+    final nextX = (position.x + dir * 215 * game.speedMult * dt)
+        .clamp(10.0, 1200.0)
+        .toDouble();
+
+    final wall = game.z2Wall;
+    if (wall != null && wall.active) {
+      final wRect = Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
+      final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+      if (nextRect.overlaps(wRect)) {
+        position.x = prevX;
+      } else {
+        position.x = nextX;
+      }
+    } else {
+      position.x = nextX;
+    }
+
     vy += 940 * dt;
     final prevBottom = position.y + size.y;
     position.y += vy * dt;
