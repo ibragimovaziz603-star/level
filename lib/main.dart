@@ -298,7 +298,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                   final z = i + 1;
                   const desc = [
                     'Masofaga kelganda 1.5s ochilib, keyin yana yo\'lakka qaytuvchi tuzoq',
-                    'Eshik chapda chiqadi, katta chuqur sinadi, zabor chiqib ketgach yer qaytadi',
+                    'Eshik chapda chiqadi, katta chuqur sinadi, zabor ketgach yer qaytadi, eshik o\'ngga qochadi',
                     'Kutilmagan sovg\'a yoki troll qutilari',
                     'Bosganda tushib ketadigan pol + nayzalar',
                     'Barcha tuzoqlar va sovg\'alar birga',
@@ -459,17 +459,21 @@ class PixelCharacterPainter extends CustomPainter {
   final PixelSkin skin;
   final double walkPhase;
   final bool facingRight;
+  final double scaleFactor;
+  final double opacity;
 
   PixelCharacterPainter({
     required this.skin,
     required this.walkPhase,
     required this.facingRight,
+    this.scaleFactor = 1.0,
+    this.opacity = 1.0,
   });
 
   void _px(Canvas canvas, double unit, int gx, int gy, int gw, int gh, Color color) {
     canvas.drawRect(
       Rect.fromLTWH(gx * unit, gy * unit, gw * unit, gh * unit),
-      Paint()..color = color,
+      Paint()..color = color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0)),
     );
   }
 
@@ -477,6 +481,10 @@ class PixelCharacterPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final unit = size.width / 16.0;
     canvas.save();
+    canvas.translate(size.width * 0.5, size.height * 0.5);
+    canvas.scale(scaleFactor, scaleFactor);
+    canvas.translate(-size.width * 0.5, -size.height * 0.5);
+
     if (!facingRight) {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
@@ -529,26 +537,44 @@ class PixelCharacterPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant PixelCharacterPainter old) =>
-      old.skin.id != skin.id || old.walkPhase != walkPhase || old.facingRight != facingRight;
+      old.skin.id != skin.id ||
+      old.walkPhase != walkPhase ||
+      old.facingRight != facingRight ||
+      old.scaleFactor != scaleFactor ||
+      old.opacity != opacity;
 }
 
 class PixelDoorPainter extends CustomPainter {
+  final double openProgress;
+
+  PixelDoorPainter({this.openProgress = 0.0});
+
   @override
   void paint(Canvas canvas, Size size) {
+    final p = openProgress.clamp(0.0, 1.0);
     final u = size.width / 12.0;
-    void p(int x, int y, int w, int h, Color c) =>
+    void px(double x, double y, double w, double h, Color c) =>
         canvas.drawRect(Rect.fromLTWH(x * u, y * u, w * u, h * u), Paint()..color = c);
 
-    p(1, 0, 10, 16, const Color(0xFF3E1C14));
-    p(2, 1, 8, 15, const Color(0xFF78350F));
-    p(3, 2, 6, 14, const Color(0xFF16A34A));
-    p(4, 3, 4, 5, const Color(0xFF22C55E));
-    p(4, 9, 4, 6, const Color(0xFF15803D));
-    p(8, 8, 1, 2, const Color(0xFFFACC15));
+    px(1, 0, 10, 16, const Color(0xFF3E1C14));
+    px(2, 1, 8, 15, const Color(0xFF78350F));
+    px(3, 2, 6, 14, const Color(0xFF0F172A));
+    if (p > 0.05) {
+      px(3.5, 2.5, 5, 13, Color.lerp(const Color(0xFF1E293B), const Color(0xFFFEF08A), p * 0.45)!);
+    }
+
+    final leafWidth = (6.0 * (1.0 - p * 0.78)).clamp(1.2, 6.0);
+    px(3, 2, leafWidth, 14, const Color(0xFF16A34A));
+    if (leafWidth > 2.2) {
+      px(3.6, 3.2, leafWidth - 1.2, 4.2, const Color(0xFF22C55E));
+      px(3.6, 8.8, leafWidth - 1.2, 5.2, const Color(0xFF15803D));
+    }
+    final knobX = (3.0 + leafWidth - 1.1).clamp(3.2, 8.2);
+    px(knobX, 8, 0.9, 1.8, const Color(0xFFFACC15));
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant PixelDoorPainter oldDelegate) => oldDelegate.openProgress != openProgress;
 }
 
 class FloorBlock extends PositionComponent {
@@ -684,7 +710,9 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   bool frozen = false;
   bool reversed = false;
   double speedMult = 1.0;
+  bool enteringDoor = false;
   bool finished = false;
+  bool _winTriggered = false;
 
   final double groundY = 430;
   final Vector2 startPos = Vector2(70, 326);
@@ -753,19 +781,32 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     Future.delayed(const Duration(seconds: 4), () => reversed = false);
   }
 
+  void _startDoorEnterAnimation() {
+    if (enteringDoor || finished) return;
+    enteringDoor = true;
+    finishDoor.isOpen = true;
+    player.vy = 0;
+  }
+
   void respawnPlayer() {
     if (finished) return;
     frozen = false;
     reversed = false;
     speedMult = 1.0;
+    enteringDoor = false;
+    _winTriggered = false;
     player.position = startPos.clone();
     player.vy = 0;
+    player.scaleFactor = 1.0;
+    player.opacity = 1.0;
 
     if (zone == 1) {
       _zone1?.reset();
     } else if (zone == 2) {
       _zone2?.reset();
     } else {
+      finishDoor.isOpen = false;
+      finishDoor.openProgress = 0;
       for (final s in _spears) {
         s.removeFromParent();
       }
@@ -781,6 +822,23 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone1?.update(dt);
     } else if (zone == 2) {
       _zone2?.update(dt);
+    }
+
+    if (enteringDoor && !finished) {
+      final targetX = finishDoor.position.x + finishDoor.size.x * 0.5 - player.size.x * 0.5;
+      player.position.x += (targetX - player.position.x) * (dt * 8.0).clamp(0.0, 1.0);
+      player.animTimer += dt * 1.4;
+      player.scaleFactor = (player.scaleFactor - dt * 1.65).clamp(0.1, 1.0);
+      player.opacity = (player.opacity - dt * 1.85).clamp(0.0, 1.0);
+
+      if (finishDoor.openProgress >= 0.95 && player.opacity <= 0.08) {
+        finished = true;
+        if (!_winTriggered) {
+          _winTriggered = true;
+          onZoneFinished?.call();
+        }
+      }
+      return;
     }
 
     if (_ports.isNotEmpty && !finished) {
@@ -829,9 +887,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     }
 
     final canFinish = zone != 2 || (_zone2?.canFinish ?? false);
-    if (!finished && canFinish && pRect.overlaps(fRect)) {
-      finished = true;
-      onZoneFinished?.call();
+    if (!enteringDoor && !finished && canFinish && pRect.overlaps(fRect)) {
+      _startDoorEnterAnimation();
     }
   }
 
@@ -853,11 +910,13 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
   bool grounded = false;
   bool facingRight = true;
   double animTimer = 0;
+  double scaleFactor = 1.0;
+  double opacity = 1.0;
 
   AnimatedHero({required this.skin}) : super(size: Vector2(48, 48));
 
   void jump() {
-    if (grounded && !game.frozen && !game.finished) {
+    if (grounded && !game.frozen && !game.finished && !game.enteringDoor) {
       vy = -315;
       grounded = false;
     }
@@ -870,13 +929,15 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       skin: skin,
       walkPhase: animTimer * 4.5,
       facingRight: facingRight,
+      scaleFactor: scaleFactor,
+      opacity: opacity,
     ).paint(canvas, Size(size.x, size.y));
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (game.frozen || game.finished) return;
+    if (game.frozen || game.finished || game.enteringDoor) return;
 
     double dir = 0;
     if (game.left) dir -= 1;
@@ -939,11 +1000,23 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
 }
 
 class FinishDoorComponent extends PositionComponent {
+  bool isOpen = false;
+  double openProgress = 0.0;
+
   FinishDoorComponent({required super.position, required super.size});
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (isOpen && openProgress < 1.0) {
+      openProgress = (openProgress + dt * 3.5).clamp(0.0, 1.0);
+    }
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    PixelDoorPainter().paint(canvas, Size(size.x, size.y));
+    PixelDoorPainter(openProgress: openProgress).paint(canvas, Size(size.x, size.y));
   }
 }
 

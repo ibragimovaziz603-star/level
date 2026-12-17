@@ -4,17 +4,18 @@ import '../main.dart';
 class Zone2Controller {
   final DevilPixelGame game;
 
-  // 0: o'ngdagi eshikka boradi -> eshik chap tomonda paydo bo'ladi
+  // 0: o'ngdagi eshikka boradi -> eshik chap tomonda (x: 18) paydo bo'ladi
   // 1: chapga yurganda oldida yer yo'qoladi (x: 155..235)
-  // 2: sakrab o'taman deganda 2-sinish ancha kattaroq bo'lib (x: 72..235) sinadi, 1.2s kutadi
-  // 3: 1.2s o'tib 1-chuqur holatiga (x: 155..235) qaytadi
+  // 2: sakrab o'taman deganda 2-sinish kattaroq (x: 72..235) sinadi, 1.2s kutadi
+  // 3: 1.2s o'tib 1-chuqur holatiga qaytadi
   // 4: sakrayotgan paytda zabor chiqadi va zabor tomondagi yer yo'qoladi; 1.5s da ikkisi ham qaytadi
+  // 5: chapdagi eshik oldiga borganda eshik yana o'ng tomonga oxirrog'iga (x: 1060) qaytib qoladi
   int stage = 0;
   double _recoverTimer = 0;
 
   Zone2Controller(this.game);
 
-  bool get canFinish => stage >= 5;
+  bool get canFinish => stage >= 6;
 
   void load() {
     // [0]: 0..72 (chapdagi eshik tagi)
@@ -76,12 +77,14 @@ class Zone2Controller {
       b.restoreGeometry();
     }
     game.finishDoor.position = Vector2(820, game.groundY - 76);
+    game.finishDoor.isOpen = false;
+    game.finishDoor.openProgress = 0;
     game.z2Wall?.active = false;
     game.z2Wall?.timer = 0;
   }
 
   void update(double dt) {
-    if (game.finished) return;
+    if (game.finished || game.enteringDoor) return;
 
     final centerX = game.player.position.x + game.player.size.x * 0.5;
 
@@ -99,7 +102,7 @@ class Zone2Controller {
       game.onBanner?.call('Oldingizda yer yo\'qoldi!');
     }
 
-    // 3) Sakrab o'taman deganda 2-sinish ancha kattaroq bo'lib (x: 72..235) sinadi
+    // 3) Sakrab o'taman deganda 2-sinish kattaroq (x: 72..235) sinadi
     if (stage == 2 && !game.player.grounded && centerX >= 140 && centerX <= 295 && game.blocks.length > 1) {
       stage = 3;
       _recoverTimer = 1.2;
@@ -123,6 +126,16 @@ class Zone2Controller {
       _hideWallSideGround();
       game.z2Wall?.spawnFor(1.5);
       game.onBanner?.call('Zabor chiqdi va yer yo\'qoldi! 1.5s...');
+    }
+
+    // 6) Zabor ketib, chapdagi eshik oldiga borganingizda eshik yana o'ng tomonga qaytib qoladi
+    final wallGone = !(game.z2Wall?.active ?? false);
+    if (stage == 5 &&
+        wallGone &&
+        centerX <= game.finishDoor.position.x + game.finishDoor.size.x + 36) {
+      stage = 6;
+      game.finishDoor.position = Vector2(1060, game.groundY - 76);
+      game.onBanner?.call('Eshik yana o\'ng tomonga qaytib qoldi! Oxirigacha yuguring!');
     }
   }
 }
