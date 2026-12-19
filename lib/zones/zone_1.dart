@@ -16,10 +16,16 @@ class Zone1Controller {
       (240.0, 85.0),
       (325.0, 140.0),
       (465.0, 180.0),
-      (645.0, 755.0),
+      (645.0, 1755.0),
     ];
     for (final (bx, bw) in defs) {
-      final blk = FloorBlock(baseX: bx, baseY: game.groundY, baseWidth: bw, height: 260);
+      final blk = FloorBlock(
+        baseX: bx,
+        baseY: game.groundY,
+        baseWidth: bw,
+        height: 700,
+        showSteps: false,
+      );
       game.blocks.add(blk);
       game.add(blk);
     }
@@ -35,13 +41,15 @@ class Zone1Controller {
     _secondTrapActive = false;
     _secondTrapCompleted = false;
     _secondTrapTimer = 0;
+    game.finishDoor.isOpen = false;
+    game.finishDoor.openProgress = 0;
     if (game.blocks.length > 3) {
       game.blocks[3].restoreGeometry();
     }
   }
 
   void update(double dt) {
-    if (game.finished) return;
+    if (game.finished || game.enteringDoor) return;
 
     final centerX = game.player.position.x + game.player.size.x * 0.5;
 

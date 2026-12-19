@@ -4,10 +4,16 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'skins/fezot_sprite.dart';
 import 'zones/zone_1.dart';
 import 'zones/zone_2.dart';
+import 'zones/zone_3.dart';
 
-void main() => runApp(const PixelDevilApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await FezotSprite.load();
+  runApp(const PixelDevilApp());
+}
 
 enum ScreenType { entry, hub, skins, zones, play }
 
@@ -18,12 +24,25 @@ class PixelSkin {
   final Color body;
   final Color shade;
   final Color accent;
+  final bool isHuman;
+  final double bellyScale;
 
-  const PixelSkin(this.id, this.name, this.kind, this.body, this.shade, this.accent);
+  const PixelSkin(
+    this.id,
+    this.name,
+    this.kind,
+    this.body,
+    this.shade,
+    this.accent, {
+    this.isHuman = false,
+    this.bellyScale = 1.0,
+  });
 }
 
+// 10 ta hayvon + 10 ta pixel odam = jami 20 ta skin
 const List<PixelSkin> kPixelSkins = [
-  PixelSkin(0, 'Oq-Kulrang Mushuk', 'cat', Color(0xFFF8FAFC), Color(0xFF94A3B8), Color(0xFFF472B6)),
+  // --- 10 ta hayvon ---
+  PixelSkin(0, 'Oq Mushuk', 'cat', Color(0xFFF8FAFC), Color(0xFF94A3B8), Color(0xFFF472B6)),
   PixelSkin(1, 'Baquvvat Kalamush', 'rat', Color(0xFF9CA3AF), Color(0xFF4B5563), Color(0xFFFCA5A5)),
   PixelSkin(2, 'Shoshqaloq Mushuk', 'cat', Color(0xFFFF9F1C), Color(0xFFC2410C), Color(0xFFFDE047)),
   PixelSkin(3, 'Uyquchi Sher', 'lion', Color(0xFFEAB308), Color(0xFF92400E), Color(0xFFFEF08A)),
@@ -32,17 +51,19 @@ const List<PixelSkin> kPixelSkins = [
   PixelSkin(6, 'Kulgili Arvoh', 'ghost', Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF38BDF8)),
   PixelSkin(7, 'Temir Robot', 'robot', Color(0xFF64748B), Color(0xFF334155), Color(0xFF22D3EE)),
   PixelSkin(8, 'Tungi Mushuk', 'cat', Color(0xFF334155), Color(0xFF0F172A), Color(0xFFFACC15)),
-  PixelSkin(9, 'Oq Kalamush', 'rat', Color(0xFFF1F5F9), Color(0xFF94A3B8), Color(0xFFFB7185)),
-  PixelSkin(10, 'Qizil Sher', 'lion', Color(0xFFEF4444), Color(0xFF991B1B), Color(0xFFFDE047)),
-  PixelSkin(11, 'Yashil G\'oz', 'goose', Color(0xFF84CC16), Color(0xFF4D7C0F), Color(0xFFF97316)),
-  PixelSkin(12, 'Botqoq Baqa', 'frog', Color(0xFF10B981), Color(0xFF065F46), Color(0xFFFBBF24)),
-  PixelSkin(13, 'Pushti Mushuk', 'cat', Color(0xFFF472B6), Color(0xFFBE185D), Color(0xFFFDF2F8)),
-  PixelSkin(14, 'Kulrang Kalamush', 'rat', Color(0xFF6B7280), Color(0xFF374151), Color(0xFFF87171)),
-  PixelSkin(15, 'Qirol Sher', 'lion', Color(0xFFF59E0B), Color(0xFF78350F), Color(0xFFFEF9C3)),
-  PixelSkin(16, 'Sariq G\'oz', 'goose', Color(0xFFFACC15), Color(0xFFCA8A04), Color(0xFFEA580C)),
-  PixelSkin(17, 'Neon Robot', 'robot', Color(0xFF0284C7), Color(0xFF1E3A8A), Color(0xFF67E8F9)),
-  PixelSkin(18, 'Soya Arvoh', 'ghost', Color(0xFFCBD5E1), Color(0xFF64748B), Color(0xFFA855F7)),
-  PixelSkin(19, 'VIP Mushuk', 'cat', Color(0xFF8B5CF6), Color(0xFF5B21B6), Color(0xFFFDE047)),
+  PixelSkin(9, 'Botqoq Baqa', 'frog', Color(0xFF10B981), Color(0xFF065F46), Color(0xFFFBBF24)),
+
+  // --- 10 ta pixel odam ---
+  PixelSkin(10, 'Fezot', 'fezot', Color(0xFFF3F4F6), Color(0xFF1F2937), Color(0xFFEF4444), isHuman: true, bellyScale: 1.25),
+  PixelSkin(11, 'Teacher Azam', 'teacher_azam', Color(0xFF2563EB), Color(0xFF1E293B), Color(0xFF38BDF8), isHuman: true),
+  PixelSkin(12, 'Aslamboy', 'aslamboy', Color(0xFFF8FAFC), Color(0xFF64748B), Color(0xFF94A3B8), isHuman: true),
+  PixelSkin(13, 'Sherzot (UPG)', 'sherzod', Color(0xFF18181B), Color(0xFF09090B), Color(0xFFF8FAFC), isHuman: true, bellyScale: 1.45),
+  PixelSkin(14, 'Ilxom (IXA)', 'ilxom', Color(0xFF27272A), Color(0xFF18181B), Color(0xFFF472B6), isHuman: true),
+  PixelSkin(15, 'Donald Trump', 'trump', Color(0xFF1E3A8A), Color(0xFF172554), Color(0xFFDC2626), isHuman: true),
+  PixelSkin(16, 'Elon Musk', 'musk', Color(0xFF18181B), Color(0xFF09090B), Color(0xFF38BDF8), isHuman: true),
+  PixelSkin(17, 'Tony Stark', 'stark', Color(0xFF18181B), Color(0xFF09090B), Color(0xFF38BDF8), isHuman: true),
+  PixelSkin(18, 'Rick Olim', 'rick', Color(0xFFF8FAFC), Color(0xFF7DD3FC), Color(0xFF38BDF8), isHuman: true),
+  PixelSkin(19, 'Spider-Man', 'spiderman', Color(0xFFDC2626), Color(0xFF1E3A8A), Color(0xFFF8FAFC), isHuman: true),
 ];
 
 class PixelDevilApp extends StatefulWidget {
@@ -143,7 +164,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
               style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 1.5),
             ),
             const SizedBox(height: 8),
-            const Text('Mushuk va kalamushlar, nayzalar va kutilmagan sovg\'alar!'),
+            const Text('10 hayvon + 10 pixel odam, nayzalar va kutilmagan sovg\'alar!'),
             const SizedBox(height: 28),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -165,7 +186,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
       );
 
   Widget _hubScreen() => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             Row(
@@ -178,42 +199,48 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
             ),
             Expanded(
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFCE7A6),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.black, width: 2),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              margin: const EdgeInsets.all(8),
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFCE7A6),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: Colors.black, width: 2),
+                              ),
+                              child: SkinPreview(skin: skin),
+                            ),
+                          ),
                         ),
-                        child: SizedBox(
-                          width: 112,
-                          height: 112,
-                          child: CustomPaint(painter: PixelCharacterPainter(skin: skin, walkPhase: 0.4, facingRight: true)),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(skin.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    ],
+                        Text(skin.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      ],
+                    ),
                   ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ElevatedButton(
-                        onPressed: () => setState(() => screen = ScreenType.skins),
-                        child: const Text('SKINS (20)'),
-                      ),
-                      const SizedBox(height: 14),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
-                        onPressed: () => setState(() => screen = ScreenType.zones),
-                        child: const Text('IGRA'),
-                      ),
-                    ],
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ElevatedButton(
+                          onPressed: () => setState(() => screen = ScreenType.skins),
+                          child: const Text('SKINS (20)'),
+                        ),
+                        const SizedBox(height: 14),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+                          onPressed: () => setState(() => screen = ScreenType.zones),
+                          child: const Text('IGRA'),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -257,15 +284,17 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                         border: Border.all(color: active ? Colors.red : Colors.black, width: active ? 2.5 : 1.2),
                       ),
                       child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: CustomPaint(painter: PixelCharacterPainter(skin: s, walkPhase: 0.5, facingRight: true)),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                              child: SkinPreview(skin: s, animate: active),
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                            child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          ),
                         ],
                       ),
                     ),
@@ -299,7 +328,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                   const desc = [
                     'Masofaga kelganda 1.5s ochilib, keyin yana yo\'lakka qaytuvchi tuzoq',
                     'Eshik chapda chiqadi, katta chuqur sinadi, zabor ketgach yer qaytadi, eshik o\'ngga qochadi',
-                    'Kutilmagan sovg\'a yoki troll qutilari',
+                    'Asabbuzar zona: soxta zamin, tosh yomg\'iri, qochuvchi yer, troll qutilar va qochuvchi eshik',
                     'Bosganda tushib ketadigan pol + nayzalar',
                     'Barcha tuzoqlar va sovg\'alar birga',
                   ];
@@ -461,6 +490,9 @@ class PixelCharacterPainter extends CustomPainter {
   final bool facingRight;
   final double scaleFactor;
   final double opacity;
+  final double clock;
+  final double phone;
+  final bool airborne;
 
   PixelCharacterPainter({
     required this.skin,
@@ -468,33 +500,20 @@ class PixelCharacterPainter extends CustomPainter {
     required this.facingRight,
     this.scaleFactor = 1.0,
     this.opacity = 1.0,
+    this.clock = 0,
+    this.phone = 0,
+    this.airborne = false,
   });
 
-  void _px(Canvas canvas, double unit, int gx, int gy, int gw, int gh, Color color) {
+  void _px(Canvas canvas, double unit, double gx, double gy, double gw, double gh, Color color) {
     canvas.drawRect(
       Rect.fromLTWH(gx * unit, gy * unit, gw * unit, gh * unit),
       Paint()..color = color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0)),
     );
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final unit = size.width / 16.0;
-    canvas.save();
-    canvas.translate(size.width * 0.5, size.height * 0.5);
-    canvas.scale(scaleFactor, scaleFactor);
-    canvas.translate(-size.width * 0.5, -size.height * 0.5);
-
-    if (!facingRight) {
-      canvas.translate(size.width, 0);
-      canvas.scale(-1, 1);
-    }
-
-    final bob = (sin(walkPhase * pi * 2) * 0.6).round();
-    final legShift = (sin(walkPhase * pi * 2) * 1.5).round();
-    const outline = Color(0xFF18181B);
-
-    final tailSwing = (cos(walkPhase * pi * 2) * 1.0).round();
+  void _paintAnimal(Canvas canvas, double unit, double bob, double legShift, Color outline) {
+    final tailSwing = cos(walkPhase * pi * 2) * 1.0;
     if (skin.kind == 'rat') {
       _px(canvas, unit, 0, 10 + tailSwing, 3, 1, skin.accent);
       _px(canvas, unit, 2, 9 + tailSwing, 2, 1, skin.accent);
@@ -531,6 +550,314 @@ class PixelCharacterPainter extends CustomPainter {
     _px(canvas, unit, 5 + legShift, 12, 2, 2, skin.shade);
     _px(canvas, unit, 9 - legShift, 12, 3, 3, outline);
     _px(canvas, unit, 10 - legShift, 12, 2, 2, skin.shade);
+  }
+
+  /// Tashlangan rasmdagi (image_b3bcc1.png) uslubida tiniq, qalin konturli Fezot
+    /// Fezot — UPG xudi, qora soch, qalin qosh, qora shim, oq krossovka (animatsiya bilan)
+    /// Fezot — UPG xudi, qora soch, qalin qosh, qora shim, oq krossovka (animatsiya bilan)
+  void _paintFezotDetailed(Canvas canvas, double unit, double bob, double legShift, double armSwing, Color outline) {
+    const hair = Color(0xFF121214);
+    const skinBase = Color(0xFFE2AE81);
+    const skinLight = Color(0xFFEFC499);
+    const skinShade = Color(0xFFB97F58);
+    const white = Color(0xFFF8FAFC);
+    const whiteShade = Color(0xFFCBD5E1);
+    const grey = Color(0xFF94A3B8);
+    const red = Color(0xFFDC2626);
+    const pants = Color(0xFF1B1C20);
+    const pantsLight = Color(0xFF2B2D33);
+    const letterCol = Color(0xFF1F2937);
+
+    void r(double x, double y, double w, double h, Color c) => _px(canvas, unit, x, y, w, h, c);
+
+    void glyph(List<String> rows, double gx, double gy) {
+      const c = 0.55;
+      for (int y = 0; y < rows.length; y++) {
+        for (int x = 0; x < rows[y].length; x++) {
+          if (rows[y][x] == '1') r(gx + x * c, gy + y * c, c, c, letterCol);
+        }
+      }
+    }
+
+    // ---------- 1. OYOQLAR (yurganda navbat bilan ko'tariladi) ----------
+    final liftL = max(0.0, legShift) * 0.45;
+    final liftR = max(0.0, -legShift) * 0.45;
+    final lx = 3.9 + legShift * 0.6;
+    final rx = 8.1 - legShift * 0.6;
+
+    // chap oyoq
+    r(lx, 11.8, 4.0, 2.6 - liftL, outline);
+    r(lx + 0.4, 12.0, 3.2, 2.2 - liftL, pants);
+    r(lx + 0.4, 12.0, 0.8, 2.2 - liftL, pantsLight);
+    r(lx - 0.4, 14.0 - liftL, 4.8, 1.7, outline);
+    r(lx, 14.3 - liftL, 4.0, 1.1, white);
+    r(lx, 15.0 - liftL, 4.0, 0.4, whiteShade);
+
+    // o'ng oyoq
+    r(rx, 11.8, 4.0, 2.6 - liftR, outline);
+    r(rx + 0.4, 12.0, 3.2, 2.2 - liftR, pants);
+    r(rx + 0.4, 12.0, 0.8, 2.2 - liftR, pantsLight);
+    r(rx - 0.4, 14.0 - liftR, 4.8, 1.7, outline);
+    r(rx, 14.3 - liftR, 4.0, 1.1, white);
+    r(rx, 15.0 - liftR, 4.0, 0.4, whiteShade);
+
+    // ---------- 2. XUDI (tana) ----------
+    r(3.1, 7.4 + bob, 9.8, 4.6, outline);
+    r(3.5, 7.7 + bob, 9.0, 3.9, white);
+    r(3.5, 11.0 + bob, 9.0, 0.6, whiteShade); // etak soyasi
+    r(4.2, 7.4 + bob, 7.6, 1.0, whiteShade); // yoqa
+
+    // shnurlar
+    r(6.9, 8.0 + bob, 0.4, 1.0, grey);
+    r(8.7, 8.0 + bob, 0.4, 1.0, grey);
+
+    // UPG yozuvi (faqat o'ngga qaraganda o'qiladi)
+    if (facingRight) {
+      glyph(['101', '101', '101', '111'], 3.8, 8.9 + bob); // U
+      glyph(['111', '101', '111', '100'], 5.5, 8.9 + bob); // P
+      glyph(['111', '100', '101', '111'], 7.2, 8.9 + bob); // G
+    } else {
+      r(4.2, 9.3 + bob, 3.6, 0.6, grey);
+    }
+
+    // diagonal kulrang + qizil chiziqlar
+    r(10.0, 8.0 + bob, 1.0, 0.5, grey);
+    r(9.5, 8.5 + bob, 1.0, 0.5, grey);
+    r(9.1, 9.0 + bob, 1.0, 0.5, grey);
+    r(11.2, 8.0 + bob, 1.2, 0.5, red);
+    r(10.7, 8.5 + bob, 1.2, 0.5, red);
+    r(10.2, 9.0 + bob, 1.2, 0.5, red);
+
+    // ---------- 3. QO'LLAR (yurganda tebranadi) ----------
+    final lay = -armSwing * 0.4;
+    final ray = armSwing * 0.4;
+
+    // chap qo'l
+    r(1.7, 7.9 + bob + lay, 1.8, 3.8, outline);
+    r(2.0, 8.2 + bob + lay, 1.2, 2.4, white);
+    r(2.0, 10.3 + bob + lay, 1.2, 0.4, whiteShade);
+    r(2.0, 10.7 + bob + lay, 1.2, 0.9, skinBase);
+
+    // o'ng qo'l
+    r(12.5, 7.9 + bob + ray, 1.8, 3.8, outline);
+    r(12.8, 8.2 + bob + ray, 1.2, 2.4, white);
+    r(12.8, 10.3 + bob + ray, 1.2, 0.4, whiteShade);
+    r(12.8, 10.7 + bob + ray, 1.2, 0.9, skinBase);
+
+    // ---------- 4. BOSH ----------
+    // quloqlar
+    r(3.1, 4.0 + bob, 1.3, 2.2, outline);
+    r(3.4, 4.3 + bob, 0.9, 1.6, skinBase);
+    r(11.6, 4.0 + bob, 1.3, 2.2, outline);
+    r(11.7, 4.3 + bob, 0.9, 1.6, skinBase);
+
+    // bosh konturi va yuz
+    r(3.8, 0.4 + bob, 8.4, 7.0, outline);
+    r(4.2, 2.6 + bob, 7.6, 4.4, skinBase);
+    r(4.6, 3.0 + bob, 5.6, 2.0, skinLight);
+    r(10.0, 3.6 + bob, 1.6, 3.2, skinShade);
+
+    // qora soch (tikka, tishli)
+    r(4.2, 0.8 + bob, 7.6, 2.2, hair);
+    r(5.0, 0.4 + bob, 1.4, 0.6, hair);
+    r(7.2, 0.2 + bob, 1.6, 0.8, hair);
+    r(9.6, 0.4 + bob, 1.4, 0.6, hair);
+    r(4.2, 2.8 + bob, 0.9, 1.9, hair); // chap peshona/sochi
+    r(10.9, 2.8 + bob, 0.9, 1.9, hair); // o'ng sochi
+    // peshonadagi sochlar tishchalari
+    r(5.1, 2.8 + bob, 0.8, 0.5, hair);
+    r(6.7, 2.8 + bob, 0.8, 0.5, hair);
+    r(8.4, 2.8 + bob, 0.8, 0.5, hair);
+    r(10.0, 2.8 + bob, 0.8, 0.5, hair);
+
+    // qalin qoshlar
+    r(5.0, 3.6 + bob, 2.4, 0.6, hair);
+    r(8.6, 3.6 + bob, 2.4, 0.6, hair);
+
+    // ko'zlar (jiddiy qarash, o'ngga)
+    r(5.4, 4.4 + bob, 1.8, 1.2, white);
+    r(8.8, 4.4 + bob, 1.8, 1.2, white);
+    r(6.2, 4.5 + bob, 0.9, 1.0, hair);
+    r(9.6, 4.5 + bob, 0.9, 1.0, hair);
+    r(5.4, 5.6 + bob, 1.8, 0.3, skinShade);
+    r(8.8, 5.6 + bob, 1.8, 0.3, skinShade);
+
+    // burun va og'iz
+    r(7.6, 5.3 + bob, 0.9, 1.0, skinShade);
+    r(7.0, 6.4 + bob, 2.0, 0.4, const Color(0xFF7A3E3E));
+    r(4.8, 6.6 + bob, 6.4, 0.4, skinShade); // jag' soyasi
+  }
+
+  void _paintHuman(Canvas canvas, double unit, double bob, double legShift, double armSwing, Color outline) {
+    if (skin.kind == 'fezot') {
+      _paintFezotDetailed(canvas, unit, bob, legShift, armSwing, outline);
+      return;
+    }
+
+    const skinTone = Color(0xFFF3C69F);
+    const blackHair = Color(0xFF18181B);
+    const darkHair = Color(0xFF27272A);
+
+    final extraW = (skin.bellyScale - 1.0) * 3.8;
+    final torsoW = 6.4 + extraW;
+    final torsoX = 8.0 - torsoW * 0.5;
+
+    switch (skin.kind) {
+      case 'teacher_azam':
+        _px(canvas, unit, 4.2, 0.7 + bob, 7.6, 2.8, darkHair);
+        _px(canvas, unit, 3.8, 1.5 + bob, 1.4, 3.2, darkHair);
+        _px(canvas, unit, 10.8, 1.5 + bob, 1.4, 3.0, darkHair);
+        break;
+      case 'aslamboy':
+        _px(canvas, unit, 4.6, 0.9 + bob, 6.8, 2.4, blackHair);
+        _px(canvas, unit, 10.2, 1.4 + bob, 1.5, 2.2, blackHair);
+        break;
+      case 'sherzod':
+        _px(canvas, unit, 5.0, 1.1 + bob, 6.0, 2.0, blackHair);
+        _px(canvas, unit, 4.5, 2.2 + bob, 1.0, 2.0, const Color(0xFF52525B));
+        break;
+      case 'ilxom':
+        _px(canvas, unit, 4.4, 2.4 + bob, 7.2, 1.6, blackHair);
+        _px(canvas, unit, 4.6, 0.8 + bob, 6.8, 1.8, const Color(0xFFF472B6));
+        _px(canvas, unit, 2.8, 2.2 + bob, 10.4, 1.0, const Color(0xFFEC4899));
+        _px(canvas, unit, 10.6, 3.2 + bob, 0.8, 2.2, const Color(0xFFF472B6));
+        break;
+      case 'trump':
+        _px(canvas, unit, 4.4, 0.6 + bob, 7.4, 2.4, const Color(0xFFFACC15));
+        _px(canvas, unit, 4.2, 1.4 + bob, 1.2, 1.8, const Color(0xFFEAB308));
+        _px(canvas, unit, 10.4, 1.2 + bob, 1.6, 1.6, const Color(0xFFFDE047));
+        break;
+      case 'musk':
+        _px(canvas, unit, 4.6, 0.9 + bob, 6.8, 2.3, const Color(0xFF1E293B));
+        _px(canvas, unit, 4.5, 1.8 + bob, 1.0, 2.0, const Color(0xFF1E293B));
+        break;
+      case 'stark':
+        _px(canvas, unit, 4.2, 0.8 + bob, 7.6, 2.6, darkHair);
+        _px(canvas, unit, 3.8, 1.6 + bob, 1.3, 2.8, darkHair);
+        _px(canvas, unit, 10.9, 1.6 + bob, 1.3, 2.6, darkHair);
+        break;
+      case 'rick':
+        _px(canvas, unit, 3.0, 0.5 + bob, 10.0, 2.8, const Color(0xFF38BDF8));
+        _px(canvas, unit, 2.2, 1.5 + bob, 2.0, 2.0, const Color(0xFF7DD3FC));
+        _px(canvas, unit, 11.8, 1.5 + bob, 2.0, 2.0, const Color(0xFF7DD3FC));
+        break;
+      case 'spiderman':
+        _px(canvas, unit, 4.8, 1.4 + bob, 6.4, 5.2, const Color(0xFFDC2626));
+        break;
+    }
+
+    if (skin.kind != 'spiderman') {
+      _px(canvas, unit, 4.6, 2.2 + bob, 6.8, 4.6, outline);
+      _px(canvas, unit, 5.0, 2.6 + bob, 6.0, 3.8, skin.kind == 'trump' ? const Color(0xFFFDBA74) : skinTone);
+
+      if (skin.kind == 'stark') {
+        _px(canvas, unit, 5.4, 3.6 + bob, 2.4, 1.8, outline);
+        _px(canvas, unit, 8.2, 3.6 + bob, 2.4, 1.8, outline);
+        _px(canvas, unit, 5.8, 4.0 + bob, 1.5, 0.9, const Color(0xFF334155));
+        _px(canvas, unit, 8.6, 4.0 + bob, 1.5, 0.9, const Color(0xFF334155));
+      } else if (skin.kind == 'teacher_azam') {
+        _px(canvas, unit, 5.5, 3.6 + bob, 2.2, 1.8, outline);
+        _px(canvas, unit, 8.3, 3.6 + bob, 2.2, 1.8, outline);
+        _px(canvas, unit, 5.9, 4.0 + bob, 1.4, 1.0, Colors.white);
+        _px(canvas, unit, 8.7, 4.0 + bob, 1.4, 1.0, Colors.white);
+        _px(canvas, unit, 6.5, 4.2 + bob, 0.8, 0.8, outline);
+        _px(canvas, unit, 9.3, 4.2 + bob, 0.8, 0.8, outline);
+      } else {
+        _px(canvas, unit, 6.2, 4.0 + bob, 1.1, 1.2, outline);
+        _px(canvas, unit, 9.1, 4.0 + bob, 1.1, 1.2, outline);
+      }
+
+      if (skin.kind == 'sherzod' || skin.kind == 'teacher_azam' || skin.kind == 'stark') {
+        _px(canvas, unit, 5.4, 5.4 + bob, 5.6, 1.4, const Color(0xFF18181B));
+        if (skin.kind == 'sherzod') {
+          _px(canvas, unit, 6.6, 5.5 + bob, 1.8, 0.9, const Color(0xFFF87171));
+        }
+      } else if (skin.kind == 'aslamboy') {
+        _px(canvas, unit, 7.0, 5.5 + bob, 2.0, 0.8, const Color(0xFFBE123C));
+      } else {
+        _px(canvas, unit, 7.3, 5.6 + bob, 1.5, 0.7, outline);
+      }
+    } else {
+      _px(canvas, unit, 6.0, 3.8 + bob, 1.5, 1.4, Colors.white);
+      _px(canvas, unit, 9.0, 3.8 + bob, 1.5, 1.4, Colors.white);
+    }
+
+    _px(canvas, unit, torsoX - 0.3, 7.0 + bob, torsoW + 0.6, 4.6, outline);
+    _px(canvas, unit, torsoX, 7.3 + bob, torsoW, 4.0, skin.body);
+
+    if (skin.kind == 'teacher_azam') {
+      _px(canvas, unit, torsoX + 1.8, 7.3 + bob, torsoW - 3.6, 4.0, const Color(0xFF93C5FD));
+    } else if (skin.kind == 'aslamboy') {
+      _px(canvas, unit, torsoX + torsoW - 2.4, 8.2 + bob, 1.4, 1.4, const Color(0xFFCBD5E1));
+    } else if (skin.kind == 'trump') {
+      _px(canvas, unit, torsoX + 2.0, 7.3 + bob, torsoW - 4.0, 4.0, Colors.white);
+      _px(canvas, unit, torsoX + torsoW * 0.42, 7.4 + bob, 1.2, 3.4, const Color(0xFFDC2626));
+    } else if (skin.kind == 'stark') {
+      _px(canvas, unit, torsoX + torsoW * 0.44, 8.4 + bob, 1.4, 1.4, const Color(0xFF38BDF8));
+    } else if (skin.kind == 'ilxom') {
+      _px(canvas, unit, torsoX + 1.2, 10.4 + bob, torsoW - 2.4, 0.9, const Color(0xFFF472B6));
+    }
+
+    final leftArmY = 7.4 + bob - armSwing * 0.75;
+    final rightArmY = 7.4 + bob + armSwing * 0.75;
+    final armCol = (skin.kind == 'trump' || skin.kind == 'musk' || skin.kind == 'stark')
+        ? skin.body
+        : (skin.kind == 'teacher_azam' ? const Color(0xFF2563EB) : skinTone);
+
+    _px(canvas, unit, torsoX - 1.6, leftArmY, 1.5, 3.4, armCol);
+    _px(canvas, unit, torsoX - 1.6, leftArmY + 3.0, 1.5, 1.0, skinTone);
+    _px(canvas, unit, torsoX + torsoW + 0.1, rightArmY, 1.5, 3.4, armCol);
+    _px(canvas, unit, torsoX + torsoW + 0.1, rightArmY + 3.0, 1.5, 1.0, skinTone);
+
+    final shoeColor = skin.kind == 'ilxom' ? const Color(0xFFF472B6) : const Color(0xFF18181B);
+    final pantsColor = skin.kind == 'aslamboy'
+        ? const Color(0xFF64748B)
+        : (skin.kind == 'trump' ? const Color(0xFF1E3A8A) : const Color(0xFF18181B));
+
+    _px(canvas, unit, 5.3 + legShift, 11.4, 2.0, 2.6, outline);
+    _px(canvas, unit, 5.5 + legShift, 11.5, 1.6, 2.3, pantsColor);
+    _px(canvas, unit, 5.3 + legShift, 13.7, 2.3, 1.3, shoeColor);
+
+    _px(canvas, unit, 8.7 - legShift, 11.4, 2.0, 2.6, outline);
+    _px(canvas, unit, 8.9 - legShift, 11.5, 1.6, 2.3, pantsColor);
+    _px(canvas, unit, 8.7 - legShift, 13.7, 2.3, 1.3, shoeColor);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.width / 16.0;
+    canvas.save();
+    canvas.translate(size.width * 0.5, size.height * 0.5);
+    canvas.scale(scaleFactor, scaleFactor);
+    canvas.translate(-size.width * 0.5, -size.height * 0.5);
+
+    if (!facingRight) {
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+
+    final isWalking = walkPhase > 0.01;
+    final bob = isWalking ? sin(walkPhase * pi * 2) * 0.65 : 0.0;
+    final legShift = isWalking ? sin(walkPhase * pi * 2) * 1.7 : 0.0;
+    final armSwing = isWalking ? sin(walkPhase * pi * 2) * 1.5 : 0.0;
+    const outline = Color(0xFF18181B);
+
+    if (skin.kind == 'fezot' && FezotSprite.image != null) {
+      FezotSprite.paint(
+        canvas,
+        size,
+        walkPhase: walkPhase,
+        facingRight: facingRight,
+        opacity: opacity,
+        clock: clock,
+        phone: phone,
+        airborne: airborne,
+      );
+    } else if (skin.isHuman) {
+      _paintHuman(canvas, unit, bob, legShift, armSwing, outline);
+    } else {
+      _paintAnimal(canvas, unit, bob, legShift, outline);
+    }
 
     canvas.restore();
   }
@@ -541,7 +868,8 @@ class PixelCharacterPainter extends CustomPainter {
       old.walkPhase != walkPhase ||
       old.facingRight != facingRight ||
       old.scaleFactor != scaleFactor ||
-      old.opacity != opacity;
+      old.opacity != opacity ||
+      old.clock != clock || old.phone != phone || old.airborne != airborne;
 }
 
 class PixelDoorPainter extends CustomPainter {
@@ -577,6 +905,157 @@ class PixelDoorPainter extends CustomPainter {
   bool shouldRepaint(covariant PixelDoorPainter oldDelegate) => oldDelegate.openProgress != openProgress;
 }
 
+class _TreeParticle {
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double size;
+  Color color;
+  double life;
+
+  _TreeParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+    required this.life,
+  });
+}
+
+class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasGameReference<DevilPixelGame> {
+  final bool isBirch;
+  final double groundY;
+  bool broken = false;
+  final List<_TreeParticle> _particles = [];
+  final Random _rng = Random();
+
+  static const double _u = 16.0;
+
+  InteractiveMinecraftTree({
+    required this.isBirch,
+    required double trunkX,
+    required this.groundY,
+  }) : super(
+          position: Vector2(trunkX - 3 * _u, groundY - 10 * _u),
+          size: Vector2(7 * _u, 10 * _u),
+        );
+
+  Rect get canopyWalkRect {
+    final topY = position.y + 1.2 * _u;
+    return Rect.fromLTWH(position.x + 0.6 * _u, topY, 5.8 * _u, 14);
+  }
+
+  void restoreTree() {
+    broken = false;
+    _particles.clear();
+  }
+
+  void breakTree() {
+    if (broken) return;
+    broken = true;
+    for (int i = 0; i < 28; i++) {
+      final isLeaf = i < 18;
+      final col = isLeaf
+          ? (i % 3 == 0 ? const Color(0xFF5D993A) : const Color(0xFF3E6B29))
+          : (isBirch ? const Color(0xFFE5E7EB) : const Color(0xFF6D4C2F));
+      _particles.add(
+        _TreeParticle(
+          x: size.x * 0.5 + (_rng.nextDouble() - 0.5) * 44,
+          y: size.y * 0.45 + (_rng.nextDouble() - 0.5) * 48,
+          vx: (_rng.nextDouble() - 0.5) * 190,
+          vy: -60 - _rng.nextDouble() * 140,
+          size: 6 + _rng.nextDouble() * 6,
+          color: col,
+          life: 0.75 + _rng.nextDouble() * 0.35,
+        ),
+      );
+    }
+    game.onBanner?.call(isBirch ? 'Qayin daraxti buzildi!' : 'Eman daraxti buzildi!');
+  }
+
+  @override
+  void onTapDown(TapDownEvent event) {
+    if (!broken) {
+      breakTree();
+    }
+  }
+
+  void _px(Canvas canvas, double x, double y, double w, double h, Color color) {
+    canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    for (final p in List<_TreeParticle>.from(_particles)) {
+      p.vy += 460 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        _particles.remove(p);
+      }
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    super.render(canvas);
+
+    for (final p in _particles) {
+      final a = p.life.clamp(0.0, 1.0);
+      _px(canvas, p.x, p.y, p.size, p.size, p.color.withValues(alpha: a));
+    }
+
+    if (broken) return;
+
+    final trunkX = 3.0 * _u;
+    final baseY = size.y;
+
+    for (int i = 1; i <= 6; i++) {
+      final y = baseY - i * _u;
+      if (isBirch) {
+        _px(canvas, trunkX, y, _u, _u, const Color(0xFFF1F5F9));
+        _px(canvas, trunkX + _u * 0.72, y, _u * 0.28, _u, const Color(0xFFCBD5E1));
+        _px(canvas, trunkX + _u * 0.18, y + _u * 0.3, _u * 0.4, _u * 0.16, const Color(0xFF27272A));
+        if (i % 2 == 0) {
+          _px(canvas, trunkX + _u * 0.42, y + _u * 0.65, _u * 0.32, _u * 0.16, const Color(0xFF27272A));
+        }
+      } else {
+        _px(canvas, trunkX, y, _u, _u, const Color(0xFF744F2E));
+        _px(canvas, trunkX + _u * 0.7, y, _u * 0.3, _u, const Color(0xFF52351C));
+        _px(canvas, trunkX + _u * 0.22, y + _u * 0.15, _u * 0.18, _u * 0.7, const Color(0xFF5A3B20));
+      }
+    }
+
+    final topY = 1.2 * _u;
+    final leafDark = isBirch ? const Color(0xFF2E5222) : const Color(0xFF274A1C);
+    final leafMid = isBirch ? const Color(0xFF41702D) : const Color(0xFF3A6627);
+    final leafLight = isBirch ? const Color(0xFF5A943B) : const Color(0xFF518734);
+
+    final rows = [
+      (2, 0, 3, leafLight),
+      (1, 1, 5, leafMid),
+      (0, 2, 7, leafMid),
+      (1, 3, 5, leafDark),
+      (2, 4, 3, leafDark),
+    ];
+    for (final (dx, dy, wBlocks, col) in rows) {
+      for (int b = 0; b < wBlocks; b++) {
+        final bx = (dx + b) * _u;
+        final by = topY + dy * _u;
+        _px(canvas, bx, by, _u, _u, col);
+        if ((b + dy) % 2 == 0) {
+          _px(canvas, bx + 2, by + 2, _u * 0.42, _u * 0.42, leafLight);
+        }
+      }
+    }
+  }
+}
+
 class MinecraftSceneryComponent extends PositionComponent {
   final double groundY;
 
@@ -586,79 +1065,6 @@ class MinecraftSceneryComponent extends PositionComponent {
 
   void _px(Canvas canvas, double x, double y, double w, double h, Color color) {
     canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
-  }
-
-  void _drawBirchTree(Canvas canvas, double trunkX, double baseY) {
-    const double u = 12;
-    const barkLight = Color(0xFFE5E7EB);
-    const barkShade = Color(0xFFCBD5E1);
-    const barkMark = Color(0xFF27272A);
-    const leafDark = Color(0xFF2E4F21);
-    const leafMid = Color(0xFF3F6B2B);
-    const leafLight = Color(0xFF558B37);
-
-    for (int i = 1; i <= 5; i++) {
-      final y = baseY - i * u;
-      _px(canvas, trunkX, y, u, u, barkLight);
-      _px(canvas, trunkX + u * 0.7, y, u * 0.3, u, barkShade);
-      if (i % 2 == 1) {
-        _px(canvas, trunkX + u * 0.2, y + u * 0.35, u * 0.35, u * 0.16, barkMark);
-      } else {
-        _px(canvas, trunkX + u * 0.45, y + u * 0.45, u * 0.3, u * 0.16, barkMark);
-      }
-    }
-
-    final topY = baseY - 8 * u;
-    final rows = [
-      (-1, 0, 3, leafMid),
-      (-2, 1, 5, leafMid),
-      (-2, 2, 5, leafDark),
-      (-1, 3, 3, leafDark),
-    ];
-    for (final (dx, dy, wBlocks, col) in rows) {
-      for (int b = 0; b < wBlocks; b++) {
-        final bx = trunkX + (dx + b) * u;
-        final by = topY + dy * u;
-        _px(canvas, bx, by, u, u, col);
-        if ((b + dy) % 2 == 0) {
-          _px(canvas, bx + 2, by + 2, u * 0.45, u * 0.45, leafLight);
-        }
-      }
-    }
-  }
-
-  void _drawOakTree(Canvas canvas, double trunkX, double baseY) {
-    const double u = 12;
-    const logMain = Color(0xFF6D4C2F);
-    const logDark = Color(0xFF4E341E);
-    const leafDark = Color(0xFF2B4B1E);
-    const leafMid = Color(0xFF3C6728);
-    const leafLight = Color(0xFF528734);
-
-    for (int i = 1; i <= 4; i++) {
-      final y = baseY - i * u;
-      _px(canvas, trunkX, y, u, u, logMain);
-      _px(canvas, trunkX + u * 0.68, y, u * 0.32, u, logDark);
-      _px(canvas, trunkX + u * 0.2, y + u * 0.2, u * 0.18, u * 0.6, logDark);
-    }
-
-    final topY = baseY - 7.5 * u;
-    final rows = [
-      (-1, 0, 3, leafMid),
-      (-2, 1, 5, leafMid),
-      (-2, 2, 5, leafDark),
-      (-1, 3, 3, leafDark),
-    ];
-    for (final (dx, dy, wBlocks, col) in rows) {
-      for (int b = 0; b < wBlocks; b++) {
-        final bx = trunkX + (dx + b) * u;
-        final by = topY + dy * u;
-        _px(canvas, bx, by, u, u, col);
-        if ((b + dy) % 2 == 1) {
-          _px(canvas, bx + 2, by + 2, u * 0.45, u * 0.45, leafLight);
-        }
-      }
-    }
   }
 
   void _drawGrassTuft(Canvas canvas, double x, double baseY, {bool withFlower = false}) {
@@ -675,9 +1081,6 @@ class MinecraftSceneryComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    _drawBirchTree(canvas, 340, groundY);
-    _drawOakTree(canvas, 710, groundY);
-
     for (final gx in [120.0, 290.0, 410.0, 520.0, 650.0, 790.0, 950.0, 1120.0]) {
       _drawGrassTuft(
         canvas,
@@ -689,6 +1092,37 @@ class MinecraftSceneryComponent extends PositionComponent {
   }
 }
 
+class FloorTheme {
+  final Color dirtMain, dirtDark, dirtLight, grassTop, grassHighlight, grassEdge;
+  const FloorTheme({
+    required this.dirtMain,
+    required this.dirtDark,
+    required this.dirtLight,
+    required this.grassTop,
+    required this.grassHighlight,
+    required this.grassEdge,
+  });
+
+  static const classic = FloorTheme(
+    dirtMain: Color(0xFF6B4423),
+    dirtDark: Color(0xFF4E3018),
+    dirtLight: Color(0xFF82552E),
+    grassTop: Color(0xFF5B8C32),
+    grassHighlight: Color(0xFF74A843),
+    grassEdge: Color(0xFF446B23),
+  );
+
+  // Zona 3: to'q jigarang yer
+  static const darkBrown = FloorTheme(
+    dirtMain: Color(0xFF3B2412),
+    dirtDark: Color(0xFF28170A),
+    dirtLight: Color(0xFF4D3019),
+    grassTop: Color(0xFF5A3A1E),
+    grassHighlight: Color(0xFF6F4A28),
+    grassEdge: Color(0xFF422913),
+  );
+}
+
 class FloorBlock extends PositionComponent {
   bool visible = true;
   bool falling = false;
@@ -698,12 +1132,16 @@ class FloorBlock extends PositionComponent {
   final double baseX;
   final double baseY;
   final double baseWidth;
+  final bool showSteps;
+  final FloorTheme theme;
 
   FloorBlock({
     required this.baseX,
     required this.baseY,
     required this.baseWidth,
     required double height,
+    this.showSteps = true,
+    this.theme = FloorTheme.classic,
   }) : super(position: Vector2(baseX, baseY), size: Vector2(baseWidth, height));
 
   void triggerFallAnim() {
@@ -728,7 +1166,7 @@ class FloorBlock extends PositionComponent {
       fallVy += 720 * dt;
       position.y += fallVy * dt;
       alpha = (alpha - dt * 1.5).clamp(0.0, 1.0);
-      if (position.y > baseY + 180) {
+      if (position.y > baseY + 320) {
         visible = false;
         falling = false;
       }
@@ -741,43 +1179,33 @@ class FloorBlock extends PositionComponent {
     final a = alpha.clamp(0.0, 1.0);
     final w = size.x + 1.2;
     final h = size.y;
-    const px = 8.0;
 
-    final dirtMain = const Color(0xFF6B4423).withValues(alpha: a);
-    final dirtDark = const Color(0xFF4E3018).withValues(alpha: a);
-    final dirtLight = const Color(0xFF82552E).withValues(alpha: a);
-    final grassTop = const Color(0xFF5B8C32).withValues(alpha: a);
-    final grassHighlight = const Color(0xFF74A843).withValues(alpha: a);
-    final grassEdge = const Color(0xFF446B23).withValues(alpha: a);
+    const stepW = 14.0;
+    const stepH = 22.0;
+    const numSteps = 5;
+    final double stepZoneW = showSteps ? numSteps * stepW : 0.0;
 
-    canvas.drawRect(Rect.fromLTWH(-0.6, 0, w, h), Paint()..color = dirtMain);
-
-    final cols = (w / px).floor().clamp(1, 220);
-    final rows = (h / px).floor().clamp(2, 40);
-    for (int r = 2; r < rows; r++) {
-      for (int c = 0; c < cols; c++) {
-        final hash = ((r * 37 + c * 17 + baseX.round()) % 11);
-        final rx = -0.6 + c * px;
-        final ry = r * px;
-        if (hash == 0) {
-          canvas.drawRect(Rect.fromLTWH(rx, ry, px, px), Paint()..color = dirtDark);
-        } else if (hash == 5) {
-          canvas.drawRect(Rect.fromLTWH(rx, ry, px, px), Paint()..color = dirtLight);
-        }
+    final poly = Path()..moveTo(-0.6, 0);
+    if (showSteps && w > stepZoneW + 20) {
+      final flatEnd = w - stepZoneW;
+      poly.lineTo(flatEnd, 0);
+      double curX = flatEnd;
+      double curY = 0;
+      for (int i = 0; i < numSteps; i++) {
+        curY += stepH;
+        poly.lineTo(curX, curY);
+        curX += stepW;
+        poly.lineTo(curX, curY);
       }
+      poly.lineTo(curX, h);
+    } else {
+      poly.lineTo(w, 0);
+      poly.lineTo(w, h);
     }
+    poly.lineTo(-0.6, h);
+    poly.close();
 
-    final grassH = min(14.0, h);
-    canvas.drawRect(Rect.fromLTWH(-0.6, 0, w, grassH), Paint()..color = grassTop);
-    for (int c = 0; c < cols; c++) {
-      final rx = -0.6 + c * px;
-      if ((c + baseX.round()) % 3 == 0) {
-        canvas.drawRect(Rect.fromLTWH(rx, 0, px, 4), Paint()..color = grassHighlight);
-      }
-      if ((c + baseX.round()) % 4 == 1) {
-        canvas.drawRect(Rect.fromLTWH(rx, grassH - 4, px, 4), Paint()..color = grassEdge);
-      }
-    }
+    canvas.drawPath(poly, Paint()..color = const Color(0xFF050505).withValues(alpha: a));
   }
 }
 
@@ -813,16 +1241,33 @@ class TempWallComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (!active) return;
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      Paint()..color = const Color(0xFF27272A),
-    );
+    const brickH = 14.0;
+    final rows = (size.y / brickH).ceil().clamp(1, 40);
+
+    for (int r = 0; r < rows; r++) {
+      final y = r * brickH;
+      final bh = min(brickH, size.y - y);
+      if (bh <= 0) break;
+
+      final isTimber = r % 4 == 0;
+      final mainCol = isTimber ? const Color(0xFF78350F) : const Color(0xFF9CA3AF);
+      final lightCol = isTimber ? const Color(0xFF92400E) : const Color(0xFFD1D5DB);
+      final darkCol = isTimber ? const Color(0xFF451A03) : const Color(0xFF4B5563);
+
+      canvas.drawRect(Rect.fromLTWH(0, y, size.x, bh), Paint()..color = mainCol);
+      canvas.drawRect(Rect.fromLTWH(0, y, size.x, 3), Paint()..color = lightCol);
+      canvas.drawRect(Rect.fromLTWH(0, y + bh - 2.5, size.x, 2.5), Paint()..color = darkCol);
+
+      final midSplit = (r % 2 == 0) ? size.x * 0.52 : size.x * 0.42;
+      canvas.drawRect(Rect.fromLTWH(midSplit, y, 2.5, bh), Paint()..color = darkCol);
+    }
+
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.x, size.y),
       Paint()
-        ..color = Colors.black
+        ..color = const Color(0xFF18181B)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
+        ..strokeWidth = 2.5,
     );
   }
 }
@@ -845,9 +1290,12 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   TempWallComponent? z2Wall;
   Zone1Controller? _zone1;
   Zone2Controller? _zone2;
+  Zone3Controller? _zone3;
+  FloorTheme get floorTheme => zone == 3 ? FloorTheme.darkBrown : FloorTheme.classic;
 
   final Random _rng = Random();
   final List<FloorBlock> blocks = [];
+  final List<InteractiveMinecraftTree> trees = [];
   final List<SpearBolt> _spears = [];
   final List<SpearPort> _ports = [];
   final List<MysteryBox> _boxes = [];
@@ -862,27 +1310,33 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   bool finished = false;
   bool _winTriggered = false;
 
-  final double groundY = 430;
-  final Vector2 startPos = Vector2(70, 326);
+  final double groundY = 445;
+  final Vector2 startPos = Vector2(70, 341);
 
   void setSkin(PixelSkin s) {
     skin = s;
-    if (isMounted) player.skin = s;
+    if (isMounted) player.applySkin(s);
   }
 
   @override
-  Color backgroundColor() => const Color(0xFF9EC5F8);
+  Color backgroundColor() => const Color(0xFFE5A50A);
 
   @override
   Future<void> onLoad() async {
-    add(MinecraftSceneryComponent(groundY: groundY));
-
     if (zone == 1) {
       _zone1 = Zone1Controller(this)..load();
     } else if (zone == 2) {
       _zone2 = Zone2Controller(this)..load();
+    } else if (zone == 3) {
+      _zone3 = Zone3Controller(this)..load();
     } else {
-      final blk = FloorBlock(baseX: 0, baseY: groundY, baseWidth: 1500, height: 260);
+      final blk = FloorBlock(
+        baseX: 0,
+        baseY: groundY,
+        baseWidth: 2400,
+        height: 700,
+        showSteps: true,
+      );
       blocks.add(blk);
       add(blk);
 
@@ -895,7 +1349,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
         _ports.addAll([p1, p2]);
         addAll([p1, p2]);
       }
-      if (zone == 3 || zone == 5) {
+      if (zone == 5) {
         final b1 = MysteryBox(position: Vector2(335, groundY - 42));
         final b2 = MysteryBox(position: Vector2(645, groundY - 42));
         _boxes.addAll([b1, b2]);
@@ -908,7 +1362,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   }
 
   bool isGroundSolidAt(double footX, double footY) {
-    if (footY < groundY - 6 || footY > groundY + 18) return false;
+    if (footY < groundY - 6 || footY > groundY + 20) return false;
     for (final blk in blocks) {
       if (blk.visible && !blk.falling && blk.size.x > 0) {
         if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
@@ -917,6 +1371,20 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       }
     }
     return false;
+  }
+
+  double? getTreeTopSurfaceUnder(double leftFoot, double rightFoot, double centerFoot, double prevBottom, double nextBottom) {
+    for (final t in trees) {
+      if (t.broken) continue;
+      final r = t.canopyWalkRect;
+      final overX = (centerFoot >= r.left && centerFoot <= r.right) ||
+          (leftFoot >= r.left && leftFoot <= r.right) ||
+          (rightFoot >= r.left && rightFoot <= r.right);
+      if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) {
+        return r.top;
+      }
+    }
+    return null;
   }
 
   void freeze2s() {
@@ -950,10 +1418,16 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     player.scaleFactor = 1.0;
     player.opacity = 1.0;
 
+    for (final t in trees) {
+      t.restoreTree();
+    }
+
     if (zone == 1) {
       _zone1?.reset();
     } else if (zone == 2) {
       _zone2?.reset();
+    } else if (zone == 3) {
+      _zone3?.reset();
     } else {
       finishDoor.isOpen = false;
       finishDoor.openProgress = 0;
@@ -972,6 +1446,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone1?.update(dt);
     } else if (zone == 2) {
       _zone2?.update(dt);
+    } else if (zone == 3) {
+      _zone3?.update(dt);
     }
 
     if (enteringDoor && !finished) {
@@ -1036,7 +1512,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       }
     }
 
-    final canFinish = zone != 2 || (_zone2?.canFinish ?? false);
+    final canFinish = (zone != 2 || (_zone2?.canFinish ?? false)) &&
+        (zone != 3 || (_zone3?.canFinish ?? false));
     if (!enteringDoor && !finished && canFinish && pRect.overlaps(fRect)) {
       _startDoorEnterAnimation();
     }
@@ -1062,12 +1539,23 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
   double animTimer = 0;
   double scaleFactor = 1.0;
   double opacity = 1.0;
+  double clock = 0;
 
-  AnimatedHero({required this.skin}) : super(size: Vector2(48, 48));
+  AnimatedHero({required this.skin}) : super(size: _sizeFor(skin));
+
+  static Vector2 _sizeFor(PixelSkin s) =>
+      s.kind == 'fezot' ? Vector2(FezotSprite.heroW, FezotSprite.heroH) : Vector2(48, 48);
+
+  void applySkin(PixelSkin s) {
+    final bottom = position.y + size.y;
+    skin = s;
+    size = _sizeFor(s);
+    position.y = bottom - size.y;
+  }
 
   void jump() {
     if (grounded && !game.frozen && !game.finished && !game.enteringDoor) {
-      vy = -315;
+      vy = -335;
       grounded = false;
     }
   }
@@ -1081,12 +1569,15 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       facingRight: facingRight,
       scaleFactor: scaleFactor,
       opacity: opacity,
+      clock: clock,
+      airborne: !grounded,
     ).paint(canvas, Size(size.x, size.y));
   }
 
   @override
   void update(double dt) {
     super.update(dt);
+    clock += dt;
     if (game.frozen || game.finished || game.enteringDoor) return;
 
     double dir = 0;
@@ -1128,14 +1619,22 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     final rightFoot = position.x + size.x * 0.75;
     final centerFoot = position.x + size.x * 0.5;
 
+    final treeTop = vy >= 0
+        ? game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom)
+        : null;
+
     final hasFloorUnder = vy >= 0 &&
-        prevBottom <= game.groundY + 12 &&
+        prevBottom <= game.groundY + 14 &&
         nextBottom >= game.groundY &&
         (game.isGroundSolidAt(leftFoot, game.groundY) ||
             game.isGroundSolidAt(rightFoot, game.groundY) ||
             game.isGroundSolidAt(centerFoot, game.groundY));
 
-    if (hasFloorUnder) {
+    if (treeTop != null) {
+      position.y = treeTop - size.y;
+      vy = 0;
+      grounded = true;
+    } else if (hasFloorUnder) {
       position.y = game.groundY - size.y;
       vy = 0;
       grounded = true;
@@ -1143,7 +1642,7 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       grounded = false;
     }
 
-    if (position.y > 560) {
+    if (position.y > 760) {
       game.respawnPlayer();
     }
   }
@@ -1215,5 +1714,81 @@ class MysteryBox extends PositionComponent {
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, Offset((size.x - tp.width) / 2, (size.y - tp.height) / 2));
+  }
+}
+
+class SkinPreview extends StatefulWidget {
+  final PixelSkin skin;
+  final bool animate;
+  const SkinPreview({super.key, required this.skin, this.animate = true});
+
+  @override
+  State<SkinPreview> createState() => _SkinPreviewState();
+}
+
+class _SkinPreviewState extends State<SkinPreview> with SingleTickerProviderStateMixin {
+  static const double _loop = 12.0;
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(seconds: 12));
+    if (widget.animate) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant SkinPreview old) {
+    super.didUpdateWidget(old);
+    if (widget.animate && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.animate && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final d = min(box.maxWidth, box.maxHeight);
+      return Center(
+        child: SizedBox(
+          width: d,
+          height: d,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (_, __) {
+              final t = widget.animate ? _c.value * _loop : 0.0;
+              double phone = 0, walk = 0;
+              if (t >= 2 && t < 3) {
+                phone = t - 2;
+              } else if (t >= 3 && t < 8) {
+                phone = 1;
+              } else if (t >= 8 && t < 9) {
+                phone = 9 - t;
+              } else if (t >= 9) {
+                walk = (t - 9) * 4.5;
+              }
+              return CustomPaint(
+                painter: PixelCharacterPainter(
+                  skin: widget.skin,
+                  walkPhase: walk,
+                  facingRight: true,
+                  clock: t,
+                  phone: phone,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    });
   }
 }
