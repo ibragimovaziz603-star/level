@@ -206,9 +206,10 @@ class FezotSprite {
       bob = sin(clock * 2.2) * 0.45; // nafas olish
     }
 
+    // XIRALIKNI TUZATISH: FilterQuality.none
     final paint = Paint()
       ..isAntiAlias = false
-      ..filterQuality = FilterQuality.medium
+      ..filterQuality = FilterQuality.none
       ..color = Color.fromRGBO(255, 255, 255, op);
 
     void part(int c0, int r0, int c1, int r1, double dx, double dy) {
