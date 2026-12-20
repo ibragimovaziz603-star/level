@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'skins/sprites.dart';
+import 'skins/entry_screen.dart';
 import 'zones/zone_1.dart';
 import 'zones/zone_2.dart';
 import 'zones/zone_3.dart';
@@ -12,6 +13,7 @@ import 'zones/zone_3.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadAllSprites();
+  await EntryScreen.preload();
   runApp(const PixelDevilApp());
 }
 
@@ -39,7 +41,6 @@ class PixelSkin {
   });
 }
 
-// Ilxom va Aslamboy joylari almashtirildi (siz so'raganidek)
 const List<PixelSkin> kPixelSkins = [
   PixelSkin(10, 'Fezot', 'fezot', Color(0xFFF3F4F6), Color(0xFF1F2937), Color(0xFFEF4444), isHuman: true, bellyScale: 1.25),
   PixelSkin(11, 'Teacher Azam', 'teacher_azam', Color(0xFF2563EB), Color(0xFF1E293B), Color(0xFF38BDF8), isHuman: true),
@@ -148,69 +149,14 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
     );
   }
 
-  // ===== KIRISH EKRANI: osmon + barglar + qushlar =====
-  Widget _entryScreen() => Stack(
-        fit: StackFit.expand,
-        children: [
-          const _EntryBackground(),
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF141828),
-                    border: Border.all(color: Colors.black, width: 4),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0xFFFACC15), offset: Offset(6, 6), blurRadius: 0),
-                    ],
-                  ),
-                  child: const Text(
-                    'PIXEL DEVIL TROLL',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 3,
-                      color: Color(0xFFFACC15),
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  '8 pixel odam, nayzalar va kutilmagan sovg\'alar!',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF1E1E1E),
-                    fontWeight: FontWeight.w700,
-                    fontFamily: 'monospace',
-                  ),
-                ),
-                const SizedBox(height: 40),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _pixelButton(
-                      label: 'ONLINE',
-                      color: const Color(0xFF3B82F6),
-                      onTap: () => setState(() => banner = 'ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
-                    ),
-                    const SizedBox(width: 24),
-                    _pixelButton(
-                      label: 'SOLO',
-                      color: const Color(0xFF16A34A),
-                      onTap: () => setState(() => screen = ScreenType.hub),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+  Widget _entryScreen() => EntryScreen(
+        subtitle: '8 pixel odam, nayzalar va kutilmagan sovg\'alar!',
+        onOnline: () => setState(
+          () => banner = 'ONLINE rejim tez orada! Hozir SOLO ni bosing.',
+        ),
+        onSolo: () => setState(() => screen = ScreenType.hub),
       );
 
-  // ===== YANGI PIXEL KNOPKA =====
   Widget _pixelButton({
     required String label,
     required Color color,
@@ -261,7 +207,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
     );
   }
 
-  // ===== YANGI CHIROYLI LOBI =====
   Widget _hubScreen() => Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -276,7 +221,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ),
         child: Stack(
           children: [
-            // Fon naqshlari
             Positioned.fill(child: CustomPaint(painter: _HubBgPainter())),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -394,7 +338,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ),
       );
 
-  // ===== YANGI CHIROYLI SKINLAR EKRANI =====
   Widget _skinsScreen() => Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -522,7 +465,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ),
       );
 
-  // ===== YANGI CHIROYLI ZONALAR EKRANI =====
   Widget _zonesScreen() => Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -617,7 +559,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ),
       );
 
-  // ===== O'YIN EKRANI =====
   Widget _playScreen() => Stack(
         children: [
           GameWidget(
@@ -801,7 +742,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
       );
 }
 
-// ===== LOBI FON NAQSHI =====
 class _HubBgPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -821,102 +761,6 @@ class _HubBgPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ===== KIRISH FONI: osmon + barglar + qushlar =====
-class _EntryBackground extends StatefulWidget {
-  const _EntryBackground();
-
-  @override
-  State<_EntryBackground> createState() => _EntryBackgroundState();
-}
-
-class _EntryBackgroundState extends State<_EntryBackground> with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(seconds: 10))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) {
-        return CustomPaint(
-          painter: _EntryPainter(_c.value),
-          size: Size.infinite,
-        );
-      },
-    );
-  }
-}
-
-class _EntryPainter extends CustomPainter {
-  final double t;
-  _EntryPainter(this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final sky = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF7FB2F0),
-          Color(0xFF9EC5F8),
-          Color(0xFFB9D6FA),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), sky);
-
-    for (int i = 0; i < 14; i++) {
-      final phase = i * 0.7;
-      final lx = ((t * (0.15 + i * 0.02) + i * 0.13) % 1.0) * w;
-      final ly = (h * 0.25 + sin(t * pi * 2 + phase) * h * 0.12 + i * h * 0.04) % h;
-      final leafSize = 5.0 + (i % 3) * 2.0;
-      final leafPaint = Paint()
-        ..color = (i % 2 == 0 ? const Color(0xFF5A8A2A) : const Color(0xFF8AB84A))
-            .withAlpha(217);
-      canvas.save();
-      canvas.translate(lx, ly);
-      canvas.rotate(t * pi * 2 + phase);
-      canvas.drawRect(Rect.fromLTWH(-leafSize / 2, -leafSize / 4, leafSize, leafSize / 2), leafPaint);
-      canvas.restore();
-    }
-
-    for (int i = 0; i < 5; i++) {
-      final bx = ((t * 0.12 + i * 0.2) % 1.1 - 0.05) * w;
-      final by = h * (0.22 + i * 0.03) + sin(t * pi * 2 + i) * h * 0.015;
-      _drawBird(canvas, bx, by, 8 + i * 2);
-    }
-  }
-
-  void _drawBird(Canvas canvas, double x, double y, double s) {
-    final p = Paint()
-      ..color = const Color(0xFF1A1A2A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    final path = Path()
-      ..moveTo(x - s, y)
-      ..quadraticBezierTo(x - s / 2, y - s / 2, x, y)
-      ..quadraticBezierTo(x + s / 2, y - s / 2, x + s, y);
-    canvas.drawPath(path, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant _EntryPainter old) => old.t != t;
 }
 
 class PixelCharacterPainter extends CustomPainter {
