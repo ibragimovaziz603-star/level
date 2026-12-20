@@ -3,67 +3,69 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../main.dart';
 
-/// ZONA 3 — ASABBUZAR YO'LAK
-///
-/// Yo'lda 6 ta tuzoq bor (hammasi o'tib bo'ladigan, lekin bilmasdan yursangiz o'lasiz):
-///  1. Soxta zamin   — bir bo'lak yer ustiga chiqsangiz tushib ketadi (ustidan sakrab o'ting)
-///  2. Tosh yomg'iri — osmondan jahldor toshlar tushadi (to'xtab kuting)
-///  3. Teskari chiziq — bir chiziqdan o'tsangiz 2.5s tugmalar teskari bo'ladi (kutib turing)
-///  4. Qochuvchi yer — chuqurdan sakrasangiz, narigi tomon yer qochadi (chetidan sakrang)
-///  5. Troll qutilar — tezlik / teskari / qotish / katapulta / portlash
-///  6. Qochuvchi eshik — yaqinlashsangiz tepaga uchib ketadi, keyin qaytib tushadi
+/// ZONA 3 — QORA ASOSLI QIZIL BOBA (yerga sal botgan) + YER TUSHISHI + DEVOR + ESHIK + KINOPKA
 class Zone3Controller {
   final DevilPixelGame game;
   Zone3Controller(this.game);
 
-  // ---- joylashuv (x koordinatalari) ----
-  static const double _fakeX = 340;
-  static const double _fakeW = 80;
-  static const double _pitX = 760;
-  static const double _pitW = 70;
-  static const double _slideBy = 40;
-  static const double _doorX = 1080;
-  static const List<double> _stoneXs = [540, 640];
-  static const List<double> _boxXs = [880, 940];
+  static const double _doorX = 1120;
+  static const double _doorRestY = 445 - 76;
+  static const double _doorTopY = 45;
 
-  late FloorBlock _fake;
-  late FloorBlock _slideBlock;
-  final List<FallingStone> _stones = [];
-  final List<MysteryBox> _boxes = [];
-  final Random _rng = Random();
+  // Boba (4 burchakli, qora asos + qizil tugma — yerga sal botgan)
+  static const double _btnX = 300;
+  static const double _btnY = 445;
+  static const double _btnW = 26;
+  static const double _btnH = 18;
 
-  // ---- holatlar ----
-  bool _fakeTripped = false;
-  bool _fakeFell = false;
-  double _fakeTimer = 0;
+  // Yer tushishi
+  static const double _pitStartX = 560;
+  static const double _pitW = 90;
 
-  bool _stoneWarned = false;
+  // Devor
+  static const double _wallX = _pitStartX + _pitW;
+  static const double _wallW = 50;
+  static const double _wallH = 140;
 
-  bool _revDone = false;
-  bool _revActive = false;
-  double _revTimer = 0;
+  // Kinopka (yerga sal kirib turadi, kichikroq)
+  static const double _kinopkaX = 110;
+  static const double _kinopkaW = 38;
+  static const double _kinopkaH = 22;
 
-  bool _slid = false;
-  bool _sliding = false;
+  late FloorBlock _floorLeft;
+  late FloorBlock _pitFloor;
+  late FloorBlock _floorRight;
+  late FloorBlock _wall;
+  late ButtonComponent _btn;
+  late KinopkaComponent _kinopka;
+  double _doorY = _doorRestY;
 
-  // 0 = kutyapti, 1 = uchib ketdi, 2 = tushyapti, 3 = tayyor
-  int _doorPhase = 0;
-  double _doorT = 0;
+  bool _btnActive = false;
+  bool _exploded = false;
+  double _explodeTimer = 0;
+
+  bool _pitDropped = false;
+  bool _wallSpawned = false;
+  double _wallTimer = 0;
+  bool _fallingFromWall = false;
+
+  bool _doorRaised = false;
+  bool _doorLowered = false;
 
   int deaths = 0;
   String _cause = '';
 
-  bool get canFinish => _doorPhase == 3;
+  bool get canFinish => _doorLowered && _doorY >= _doorRestY - 5;
 
   void load() {
     final theme = game.floorTheme;
 
-    FloorBlock mk(double x, double w) {
+    FloorBlock mk(double x, double w, {double height = 700}) {
       final b = FloorBlock(
         baseX: x,
         baseY: game.groundY,
         baseWidth: w,
-        height: 700,
+        height: height,
         showSteps: false,
         theme: theme,
       );
@@ -72,36 +74,38 @@ class Zone3Controller {
       return b;
     }
 
-    mk(0, _fakeX);
-    _fake = mk(_fakeX, _fakeW);
-    mk(_fakeX + _fakeW, _pitX - (_fakeX + _fakeW));
-    _slideBlock = mk(_pitX + _pitW, 2400 - (_pitX + _pitW));
+    _floorLeft = mk(0, _pitStartX);
+    _pitFloor = mk(_pitStartX, _pitW);
+    _floorRight = mk(_pitStartX + _pitW, 2400 - (_pitStartX + _pitW));
 
-    for (final sx in _stoneXs) {
-      final s = FallingStone(homeX: sx, landTop: game.groundY - 44);
-      _stones.add(s);
-      game.add(s);
-    }
+    _wall = mk(_wallX, _wallW, height: _wallH);
+    _wall.position.y = game.groundY - _wallH;
+    _wall.visible = false;
+    game.z3Wall = _wall;
 
-    _spawnBoxes();
+    // Boba yerga sal botgan: pastki qismi yer ostida (groundY - _btnH * 0.75)
+    _btn = ButtonComponent(
+      position: Vector2(_btnX - _btnW / 2, _btnY - _btnH * 0.75),
+      size: Vector2(_btnW, _btnH),
+    );
+    _btn.visible = false;
+    game.add(_btn);
+
+    // Kinopka ham yerga sal botgan
+    _kinopka = KinopkaComponent(
+      position: Vector2(_kinopkaX, game.groundY - _kinopkaH * 0.6),
+      width: _kinopkaW,
+    );
+    _kinopka.visible = false;
+    _kinopka.collected = false;
+    game.add(_kinopka);
 
     game.finishDoor = FinishDoorComponent(
-      position: Vector2(_doorX, game.groundY - 76),
+      position: Vector2(_doorX, _doorRestY),
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-  }
-
-  void _spawnBoxes() {
-    for (final b in _boxes) {
-      if (b.isMounted) b.removeFromParent();
-    }
-    _boxes.clear();
-    for (final x in _boxXs) {
-      final b = MysteryBox(position: Vector2(x, game.groundY - 36));
-      _boxes.add(b);
-      game.add(b);
-    }
+    _doorY = _doorRestY;
   }
 
   void reset() {
@@ -109,24 +113,31 @@ class Zone3Controller {
     for (final b in game.blocks) {
       b.restoreGeometry();
     }
-    _fakeTripped = false;
-    _fakeFell = false;
-    _fakeTimer = 0;
-    _stoneWarned = false;
-    _revDone = false;
-    _revActive = false;
-    _revTimer = 0;
-    _slid = false;
-    _sliding = false;
-    for (final s in _stones) {
-      s.resetStone();
-    }
-    _spawnBoxes();
-    _doorPhase = 0;
-    _doorT = 0;
-    game.finishDoor.position = Vector2(_doorX, game.groundY - 76);
+
+    _btnActive = false;
+    _exploded = false;
+    _explodeTimer = 0;
+    _btn.visible = false;
+    _btn.resetExplosion();
+
+    _pitDropped = false;
+    _wallSpawned = false;
+    _wallTimer = 0;
+    _fallingFromWall = false;
+
+    _wall.visible = false;
+    _wall.position.y = game.groundY - _wallH;
+
+    _doorRaised = false;
+    _doorLowered = false;
+    _doorY = _doorRestY;
+    _kinopka.visible = false;
+    _kinopka.collected = false;
+
+    game.finishDoor.position = Vector2(_doorX, _doorY);
     game.finishDoor.isOpen = false;
     game.finishDoor.openProgress = 0;
+
     game.onBanner?.call(_deathMessage());
   }
 
@@ -136,9 +147,8 @@ class Zone3Controller {
       'Yana bir bor urinib ko\'ring!',
       'Bu hali boshlanishi...',
       'Zona 3 sizni kutgan edi!',
-      'Sabr — baxt kaliti (yoki emas).',
     ];
-    final c = _cause.isEmpty ? 'Yiqildingiz!' : _cause;
+    final c = _cause.isEmpty ? 'Portlash!' : _cause;
     _cause = '';
     return '$c  (O\'lim: $deaths)  ${jokes[deaths % jokes.length]}';
   }
@@ -153,221 +163,342 @@ class Zone3Controller {
 
     final pl = game.player;
     final cx = pl.position.x + pl.size.x * 0.5;
-    final right = pl.position.x + pl.size.x;
-    final pRect = Rect.fromLTWH(pl.position.x + 6, pl.position.y + 4, pl.size.x - 12, pl.size.y - 4);
 
-    // ---------- 1. Soxta zamin ----------
-    if (!_fakeTripped && pl.grounded && cx >= _fakeX + 2 && cx <= _fakeX + _fakeW) {
-      _fakeTripped = true;
-      _fakeTimer = 0.12;
+    if (_fallingFromWall) {
+      if (pl.position.y > 760) {
+        _fallingFromWall = false;
+        _die('Devordan yiqildingiz!');
+        return;
+      }
+      if (pl.grounded && pl.position.y >= game.groundY - pl.size.y - 1) {
+        _fallingFromWall = false;
+        _die('Devordan yiqildingiz!');
+        return;
+      }
+      return;
     }
-    if (_fakeTripped && !_fakeFell) {
-      _fakeTimer -= dt;
-      if (_fakeTimer <= 0) {
-        _fakeFell = true;
-        _fake.triggerFallAnim();
-        game.onBanner?.call('Soxta zamin! Yer yo\'qoldi!');
+
+    if (!_btnActive && cx >= 180) {
+      _btnActive = true;
+      _btn.visible = true;
+      game.onBanner?.call('Yerdan tugmacha chiqdi!');
+    }
+
+    // Boba bilan to'qnashuv (faqat ko'rinadigan ustki qismi)
+    if (_btnActive && !_exploded) {
+      final btnRect = Rect.fromLTWH(
+        _btnX - _btnW / 2,
+        _btnY - _btnH * 0.75,
+        _btnW,
+        _btnH * 0.75,
+      );
+      final pRect = Rect.fromLTWH(
+        pl.position.x + 4,
+        pl.position.y + 4,
+        pl.size.x - 8,
+        pl.size.y - 8,
+      );
+      if (pl.grounded && pRect.overlaps(btnRect)) {
+        _exploded = true;
+        _explodeTimer = 0.10;
+        _btn.spawnExplosion();
+        game.onBanner?.call('BOOM! Tug\'ilgan joyingizga qaytdingiz!');
       }
     }
 
-    // ---------- 2. Tosh yomg'iri ----------
-    for (final s in _stones) {
-      if (s.state == 0 && right >= s.homeX - 100 && pl.position.x <= s.homeX + 40) {
-        s.drop();
-        if (!_stoneWarned) {
-          _stoneWarned = true;
-          game.onBanner?.call('Tepaga qarang!');
-        }
-      }
-      if (s.deadly && pRect.overlaps(s.hitRect)) {
-        _die('Tosh bosdi!');
+    if (_exploded) {
+      _explodeTimer -= dt;
+      if (_explodeTimer <= 0) {
+        _die('Portlash!');
         return;
       }
     }
 
-    // ---------- 3. Teskari chiziq ----------
-    if (!_revDone && cx >= 700) {
-      _revDone = true;
-      _revActive = true;
-      _revTimer = 2.5;
-      game.reversed = true;
-      game.onBanner?.call('Teskari chiziq! 2.5s tugmalar teskari...');
+    final distToPit = _pitStartX - (pl.position.x + pl.size.x);
+    if (!_pitDropped && distToPit <= 5 && distToPit >= -2) {
+      _pitDropped = true;
+      _pitFloor.fallVy = 15;
+      _pitFloor.triggerFallAnim();
+      game.onBanner?.call('Yer tushdi! Sakrang!');
     }
-    if (_revActive) {
-      _revTimer -= dt;
-      if (_revTimer <= 0) {
-        _revActive = false;
-        game.reversed = false;
-        game.onBanner?.call('Boshqaruv tuzaldi... hozircha.');
+
+    if (_pitDropped && !_wallSpawned && pl.vy < -50 && cx >= _pitStartX - 40) {
+      _wallSpawned = true;
+      _wall.visible = true;
+      _wall.position.y = game.groundY - _wallH;
+      _wallTimer = 1.0;
+      game.onBanner?.call('Qora devor chiqdi! 1 soniya...');
+    }
+
+    if (_wallSpawned && _wall.visible) {
+      _wallTimer -= dt;
+      if (_wallTimer <= 0) {
+        _wall.visible = false;
+        game.onBanner?.call('Devor yo\'qoldi! Endi sakrab o\'ting!');
       }
     }
 
-    // ---------- 4. Qochuvchi yer ----------
-    if (!_slid && !pl.grounded && cx >= _pitX + 5 && cx <= _pitX + _pitW + 20) {
-      _slid = true;
-      _sliding = true;
-      game.onBanner?.call('Yer qochmoqda!');
-    }
-    if (_sliding) {
-      _slideBlock.position.x += 260 * dt;
-      final lim = _slideBlock.baseX + _slideBy;
-      if (_slideBlock.position.x >= lim) {
-        _slideBlock.position.x = lim;
-        _sliding = false;
+    if (_wall.visible && !_wall.falling) {
+      final wallLeft = _wall.position.x;
+      final wallRight = _wall.position.x + _wall.size.x;
+      final playerRight = pl.position.x + pl.size.x;
+      final playerLeft = pl.position.x;
+      final wallTop = _wall.position.y;
+      final playerBottom = pl.position.y + pl.size.y;
+
+      if (playerRight >= wallLeft - 2 &&
+          playerLeft <= wallRight + 2 &&
+          playerBottom >= wallTop - 4) {
+        _fallingFromWall = true;
+        return;
       }
     }
 
-    // ---------- 5. Troll qutilar ----------
-    for (final b in List<MysteryBox>.from(_boxes)) {
-      if (b.opened) continue;
-      if (pRect.overlaps(Rect.fromLTWH(b.position.x, b.position.y, b.size.x, b.size.y))) {
-        b.opened = true;
-        b.removeFromParent();
-        if (_boxEffect()) return;
+    if (_wall.visible && !_wall.falling && pl.vy < 0) {
+      final wallLeft = _wall.position.x;
+      final wallRight = _wall.position.x + _wall.size.x;
+      final playerRight = pl.position.x + pl.size.x;
+      final playerLeft = pl.position.x;
+
+      if (playerRight >= wallLeft && playerLeft <= wallRight) {
+        _fallingFromWall = true;
+        return;
       }
     }
 
-    // ---------- 6. Qochuvchi eshik ----------
-    final door = game.finishDoor;
-    if (_doorPhase == 0 && right >= _doorX - 150) {
-      _doorPhase = 1;
-      _doorT = 1.4;
-      game.onBanner?.call('Eshik qochib ketdi!');
+    if (!_doorRaised && !_doorLowered && cx >= _doorX - 150) {
+      _doorRaised = true;
+      _kinopka.visible = true;
+      game.onBanner?.call('Eshik tepaga ko\'tarildi! Tug\'ilgan joyga qaytib kinopkani bosing!');
     }
-    if (_doorPhase == 1) {
-      final top = game.groundY - 76 - 150;
-      final k = min(1.0, dt * 9);
-      door.position.y += (top - door.position.y) * k;
-      _doorT -= dt;
-      if (_doorT <= 0) _doorPhase = 2;
-    } else if (_doorPhase == 2) {
-      door.position.y += 300 * dt;
-      if (door.position.y >= game.groundY - 76) {
-        door.position.y = game.groundY - 76;
-        _doorPhase = 3;
-        game.onBanner?.call('Eshik qaytib tushdi. Endi kiring!');
+
+    if (_doorRaised && !_doorLowered) {
+      _doorY = max(_doorTopY, _doorY - 220 * dt);
+      game.finishDoor.position = Vector2(_doorX, _doorY);
+    }
+
+    if (_doorRaised && !_doorLowered && _kinopka.visible && !_kinopka.collected) {
+      final kinRect = Rect.fromLTWH(
+        _kinopkaX,
+        game.groundY - _kinopkaH * 0.6,
+        _kinopkaW,
+        _kinopkaH * 0.6,
+      );
+      final pRect = Rect.fromLTWH(
+        pl.position.x + 4,
+        pl.position.y + 4,
+        pl.size.x - 8,
+        pl.size.y - 8,
+      );
+      if (pl.grounded && pRect.overlaps(kinRect)) {
+        _doorLowered = true;
+        _kinopka.collected = true;
+        _kinopka.visible = false;
+        game.onBanner?.call('Kinopka bosildi! Eshik pastga tushdi!');
       }
     }
-  }
 
-  /// true qaytarsa — o'yinchi o'ldi
-  bool _boxEffect() {
-    switch (_rng.nextInt(5)) {
-      case 0:
-        game.speedMult = 1.6;
-        game.onBanner?.call('Sovg\'a! Tezlik oshdi... ehtiyot bo\'ling!');
-        Future.delayed(const Duration(seconds: 3), () => game.speedMult = 1.0);
-        return false;
-      case 1:
-        game.reverse4s();
-        return false;
-      case 2:
-        game.freeze2s();
-        return false;
-      case 3:
-        game.player.vy = -620;
-        game.player.grounded = false;
-        game.onBanner?.call('KATAPULTA!');
-        return false;
-      default:
-        _die('Qutidan portlash chiqdi!');
-        return true;
+    if (_doorLowered) {
+      _doorY = min(_doorRestY, _doorY + 260 * dt);
+      game.finishDoor.position = Vector2(_doorX, _doorY);
+    }
+
+    if (pl.position.y > 760) {
+      _die('Chuqurga tushdingiz!');
+      return;
     }
   }
 }
 
-/// Osmondan tushadigan jahldor tosh.
-class FallingStone extends PositionComponent {
-  final double homeX;
-  final double landTop;
+/// Yerga sal botib turgan 4 burchakli tugmacha (boba) — qora asos + qizil tugma.
+class ButtonComponent extends PositionComponent {
+  bool visible = true;
+  double _explodeT = -1;
+  final List<_Spark> _sparks = [];
+  final Random _rng = Random();
 
-  // 0 = kutyapti, 1 = tushyapti, 2 = sinyapti, 3 = yo'q
-  int state = 0;
-  double vy = 0;
-  double timer = 0;
+  ButtonComponent({required Vector2 position, required Vector2 size})
+      : super(position: position, size: size);
 
-  static const double _startY = -170;
-
-  FallingStone({required this.homeX, required this.landTop})
-      : super(position: Vector2(homeX, _startY), size: Vector2(44, 44), priority: 20);
-
-  bool get deadly => state == 1;
-
-  Rect get hitRect => Rect.fromLTWH(position.x + 3, position.y + 3, size.x - 6, size.y - 6);
-
-  void resetStone() {
-    state = 0;
-    vy = 0;
-    timer = 0;
-    position.setValues(homeX, _startY);
+  void spawnExplosion() {
+    _explodeT = 0.25;
+    _sparks.clear();
+    for (int i = 0; i < 30; i++) {
+      final ang = _rng.nextDouble() * pi * 2;
+      final spd = 120 + _rng.nextDouble() * 300;
+      _sparks.add(
+        _Spark(
+          x: size.x / 2,
+          y: size.y / 2,
+          vx: cos(ang) * spd,
+          vy: sin(ang) * spd - 100,
+          size: 4 + _rng.nextDouble() * 7,
+          color: i % 3 == 0
+              ? const Color(0xFFF97316)
+              : (i % 3 == 1
+                  ? const Color(0xFFFACC15)
+                  : const Color(0xFFDC2626)),
+          life: 0.25 + _rng.nextDouble() * 0.15,
+        ),
+      );
+    }
   }
 
-  void drop() {
-    if (state != 0) return;
-    state = 1;
-    vy = 240;
+  void resetExplosion() {
+    _explodeT = -1;
+    _sparks.clear();
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (state == 1) {
-      vy += 1800 * dt;
-      position.y += vy * dt;
-      if (position.y >= landTop) {
-        position.y = landTop;
-        state = 2;
-        timer = 0.45;
-      }
-    } else if (state == 2) {
-      timer -= dt;
-      if (timer <= 0) state = 3;
+    if (_explodeT > 0) {
+      _explodeT -= dt;
+    }
+    for (final s in List<_Spark>.from(_sparks)) {
+      s.vy += 720 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) _sparks.remove(s);
     }
   }
 
   @override
   void render(Canvas canvas) {
-    if (state == 0 || state == 3) return;
-    final a = state == 2 ? (timer / 0.45).clamp(0.0, 1.0) : 1.0;
+    if (!visible) return;
 
-    Paint pt(Color c) => Paint()..color = c.withValues(alpha: a);
-    void r(double x, double y, double w, double h, Color c) =>
-        canvas.drawRect(Rect.fromLTWH(x, y, w, h), pt(c));
+    if (_explodeT <= 0) {
+      final w = size.x;
+      final h = size.y;
 
-    const outline = Color(0xFF18181B);
-    const body = Color(0xFF9CA3AF);
-    const light = Color(0xFFD1D5DB);
-    const dark = Color(0xFF6B7280);
-    const red = Color(0xFFDC2626);
+      // 1) Qora asos (kengroq, pastki qism — yerga botgan)
+      canvas.drawRect(
+        Rect.fromLTWH(0, h * 0.55, w, h * 0.45),
+        Paint()..color = const Color(0xFF09090B),
+      );
 
-    r(0, 0, 44, 44, outline);
-    r(3, 3, 38, 38, body);
-    r(3, 3, 38, 5, light);
-    r(3, 3, 5, 38, light);
-    r(3, 36, 38, 5, dark);
-    r(36, 3, 5, 38, dark);
+      // 2) Qora ustun (tugma asosi, torroq)
+      canvas.drawRect(
+        Rect.fromLTWH(w * 0.18, h * 0.15, w * 0.64, h * 0.55),
+        Paint()..color = const Color(0xFF09090B),
+      );
 
-    // jahldor ko'zlar
-    r(9, 17, 10, 8, Colors.white);
-    r(25, 17, 10, 8, Colors.white);
-    r(14, 20, 5, 5, red);
-    r(25, 20, 5, 5, red);
-    // qoshlar (o'rtaga qarab pastga)
-    r(8, 11, 6, 3, outline);
-    r(13, 13, 6, 3, outline);
-    r(30, 11, 6, 3, outline);
-    r(25, 13, 6, 3, outline);
-    // tishli og'iz
-    r(10, 29, 24, 7, outline);
-    r(12, 29, 4, 3, Colors.white);
-    r(19, 29, 4, 3, Colors.white);
-    r(26, 29, 4, 3, Colors.white);
+      // 3) Qizil tugma (ustki qism)
+      canvas.drawRect(
+        Rect.fromLTWH(w * 0.25, h * 0.22, w * 0.50, h * 0.22),
+        Paint()..color = const Color(0xFFDC2626),
+      );
 
-    if (state == 2) {
-      // sinish chiziqlari
-      r(21, 3, 2, 10, outline);
-      r(17, 12, 6, 2, outline);
-      r(23, 36, 2, 5, outline);
+      // 4) Qizil tugma yorqin ustki qismi
+      canvas.drawRect(
+        Rect.fromLTWH(w * 0.28, h * 0.25, w * 0.44, h * 0.08),
+        Paint()..color = const Color(0xFFEF4444),
+      );
+    }
+
+    for (final s in _sparks) {
+      final a = s.life.clamp(0.0, 1.0);
+      canvas.drawRect(
+        Rect.fromLTWH(s.x, s.y, s.size, s.size),
+        Paint()..color = s.color.withAlpha((a * 255).round()),
+      );
+    }
+
+    if (_explodeT > 0) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: 'BOOM!',
+          style: TextStyle(
+            color: Color.fromRGBO(220, 38, 38, _explodeT.clamp(0.0, 1.0)),
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(size.x / 2 - tp.width / 2, -tp.height - 6));
     }
   }
+}
+
+/// Kichik, chiroyli qizil kinopka — yerga sal kirib turadi.
+class KinopkaComponent extends PositionComponent {
+  final double width;
+  bool visible = false;
+  bool collected = false;
+
+  KinopkaComponent({required Vector2 position, required this.width})
+      : super(position: position, size: Vector2(width, 22));
+
+  @override
+  void render(Canvas canvas) {
+    if (!visible || collected) return;
+
+    final w = size.x;
+    final h = size.y;
+    final cx = w * 0.5;
+
+    // 1) Kulrang metall asos (pastki oval)
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.72), width: w * 0.96, height: h * 0.36),
+      Paint()..color = const Color(0xFF4B5563),
+    );
+
+    // 2) Metall asos yorqin ustki qirrasi
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.64), width: w * 0.88, height: h * 0.24),
+      Paint()..color = const Color(0xFF9CA3AF),
+    );
+
+    // 3) Metall asos ichki soya
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.76), width: w * 0.68, height: h * 0.16),
+      Paint()..color = const Color(0xFF374151),
+    );
+
+    // 4) Qizil tugma pastki soya
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.56), width: w * 0.72, height: h * 0.24),
+      Paint()..color = const Color(0xFF7F1D1D),
+    );
+
+    // 5) Qizil tugma tanasi
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.44), width: w * 0.76, height: h * 0.32),
+      Paint()..color = const Color(0xFFDC2626),
+    );
+
+    // 6) Qizil tugma yorqin ustki qismi
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, h * 0.32), width: w * 0.64, height: h * 0.20),
+      Paint()..color = const Color(0xFFEF4444),
+    );
+
+    // 7) Kichkina yorqin refleks
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx - w * 0.10, h * 0.28), width: w * 0.28, height: h * 0.08),
+      Paint()..color = const Color(0xFFFFA0A0),
+    );
+
+    // 8) Kichik yorqin nuqta
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx + w * 0.08, h * 0.26), width: w * 0.10, height: h * 0.05),
+      Paint()..color = const Color(0xFFFFD1D1),
+    );
+  }
+}
+
+class _Spark {
+  double x, y, vx, vy, size, life;
+  Color color;
+  _Spark({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+    required this.life,
+  });
 }

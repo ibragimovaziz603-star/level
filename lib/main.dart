@@ -9,6 +9,7 @@ import 'skins/entry_screen.dart';
 import 'zones/zone_1.dart';
 import 'zones/zone_2.dart';
 import 'zones/zone_3.dart';
+import 'zones/zone_4.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1532,9 +1533,11 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   late AnimatedHero player;
   late FinishDoorComponent finishDoor;
   TempWallComponent? z2Wall;
+  FloorBlock? z3Wall;
   Zone1Controller? _zone1;
   Zone2Controller? _zone2;
   Zone3Controller? _zone3;
+  Zone4Controller? _zone4;
   FloorTheme get floorTheme => zone == 3 ? FloorTheme.darkBrown : FloorTheme.classic;
 
   final Random _rng = Random();
@@ -1550,6 +1553,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   bool frozen = false;
   bool reversed = false;
   double speedMult = 1.0;
+  double maxPlayerX = 1200.0;
   bool enteringDoor = false;
   bool finished = false;
   bool _winTriggered = false;
@@ -1563,7 +1567,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   }
 
   @override
-  Color backgroundColor() => const Color(0xFFE5A50A);
+  Color backgroundColor() =>
+      zone == 3 || zone == 4 ? const Color(0xFF3B2412) : const Color(0xFFE5A50A);
 
   @override
   Future<void> onLoad() async {
@@ -1573,6 +1578,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone2 = Zone2Controller(this)..load();
     } else if (zone == 3) {
       _zone3 = Zone3Controller(this)..load();
+    } else if (zone == 4) {
+      _zone4 = Zone4Controller(this)..load();
     } else {
       final blk = FloorBlock(
         baseX: 0,
@@ -1587,7 +1594,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       finishDoor = FinishDoorComponent(position: Vector2(820, groundY - 76), size: Vector2(56, 76));
       add(finishDoor);
 
-      if (zone == 4 || zone == 5) {
+      if (zone == 5) {
         final p1 = SpearPort(position: Vector2(250, groundY - 32), dirX: 1);
         final p2 = SpearPort(position: Vector2(560, groundY - 32), dirX: -1);
         _ports.addAll([p1, p2]);
@@ -1672,6 +1679,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone2?.reset();
     } else if (zone == 3) {
       _zone3?.reset();
+    } else if (zone == 4) {
+      _zone4?.reset();
     } else {
       finishDoor.isOpen = false;
       finishDoor.openProgress = 0;
@@ -1692,6 +1701,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone2?.update(dt);
     } else if (zone == 3) {
       _zone3?.update(dt);
+    } else if (zone == 4) {
+      _zone4?.update(dt);
     }
 
     if (enteringDoor && !finished) {
@@ -1757,7 +1768,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     }
 
     final canFinish = (zone != 2 || (_zone2?.canFinish ?? false)) &&
-        (zone != 3 || (_zone3?.canFinish ?? false));
+        (zone != 3 || (_zone3?.canFinish ?? false)) &&
+        (zone != 4 || (_zone4?.canFinish ?? true));
     if (!enteringDoor && !finished && canFinish && pRect.overlaps(fRect)) {
       _startDoorEnterAnimation();
     }
@@ -1842,7 +1854,7 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
 
     final prevX = position.x;
     final nextX = (position.x + dir * 215 * game.speedMult * dt)
-        .clamp(10.0, 1200.0)
+        .clamp(10.0, game.maxPlayerX)
         .toDouble();
 
     final wall = game.z2Wall;
@@ -1855,7 +1867,18 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
         position.x = nextX;
       }
     } else {
-      position.x = nextX;
+      final z3w = game.z3Wall;
+      if (z3w != null && z3w.visible && !z3w.falling) {
+        final wRect = Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
+        final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+        if (nextRect.overlaps(wRect)) {
+          position.x = prevX;
+        } else {
+          position.x = nextX;
+        }
+      } else {
+        position.x = nextX;
+      }
     }
 
     vy += 940 * dt;
