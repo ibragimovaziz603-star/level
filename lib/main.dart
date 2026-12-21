@@ -68,6 +68,8 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
   bool showWinOverlay = false;
   late DevilPixelGame game;
 
+  int unlockedZones = 1;
+
   @override
   void initState() {
     super.initState();
@@ -86,11 +88,25 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         },
         onZoneFinished: () {
           if (!mounted) return;
-          setState(() => showWinOverlay = true);
+          setState(() {
+            if (zone < 5) {
+              unlockedZones = max(unlockedZones, zone + 1);
+            }
+            showWinOverlay = true;
+          });
         },
       );
 
   void startZone(int z) {
+    if (z > unlockedZones) {
+      setState(() => banner = 'Bu zona hali qulflangan! Avval oldingi zonani tugating.');
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted && banner == 'Bu zona hali qulflangan! Avval oldingi zonani tugating.') {
+          setState(() => banner = null);
+        }
+      });
+      return;
+    }
     setState(() {
       zone = z;
       gameSessionId++;
@@ -122,22 +138,30 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                   right: 24,
                   child: Center(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1A1F35),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFACC15), width: 2),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF2A2F4A), Color(0xFF1A1F35)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFACC15), width: 2.5),
                         boxShadow: const [
-                          BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
+                          BoxShadow(color: Color(0xFFFFD54F), offset: Offset(0, 0), blurRadius: 14, spreadRadius: 1),
+                          BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
                         ],
                       ),
                       child: Text(
                         banner!,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Color(0xFFFACC15),
                           fontWeight: FontWeight.w900,
                           fontFamily: 'monospace',
                           fontSize: 14,
+                          letterSpacing: 0.5,
+                          shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
                         ),
                       ),
                     ),
@@ -152,19 +176,20 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
 
   Widget _entryScreen() => EntryScreen(
         subtitle: '8 pixel odam, nayzalar va kutilmagan sovg\'alar!',
-        onOnline: () => setState(
-          () => banner = 'ONLINE rejim tez orada! Hozir SOLO ni bosing.',
-        ),
+        onOnline: () => setState(() => banner = 'ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
         onSolo: () => setState(() => screen = ScreenType.hub),
       );
 
+  // ===== PIXEL KNOPKA =====
   Widget _pixelButton({
     required String label,
     required Color color,
     required VoidCallback onTap,
     IconData? icon,
+    bool compact = false,
   }) {
     final darker = Color.lerp(color, Colors.black, 0.35)!;
+    final brighter = Color.lerp(color, Colors.white, 0.18)!;
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -173,31 +198,37 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
             BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
           ],
           border: Border.all(color: Colors.black, width: 3),
-          borderRadius: BorderRadius.circular(2),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: icon != null ? 18 : 30, vertical: 14),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 14 : 22,
+            vertical: compact ? 10 : 14,
+          ),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [color, darker],
+              colors: [brighter, color, darker],
             ),
+            borderRadius: BorderRadius.circular(3),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, color: Colors.white, size: 18),
+                Icon(icon, color: Colors.white, size: compact ? 16 : 18),
                 const SizedBox(width: 8),
               ],
               Text(
                 label,
-                style: const TextStyle(
+                softWrap: false,
+                overflow: TextOverflow.visible,
+                style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  letterSpacing: 1.5,
+                  fontSize: compact ? 13 : 16,
+                  letterSpacing: compact ? 1.0 : 1.5,
                   fontFamily: 'monospace',
                 ),
               ),
@@ -213,11 +244,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF1A2342),
-              Color(0xFF0E1428),
-              Color(0xFF1F2A4A),
-            ],
+            colors: [Color(0xFF1A2342), Color(0xFF0E1428), Color(0xFF1F2A4A)],
           ),
         ),
         child: Stack(
@@ -244,6 +271,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                           letterSpacing: 2,
                           color: Color(0xFFFACC15),
                           fontFamily: 'monospace',
+                          shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
                         ),
                       ),
                       const SizedBox(width: 110),
@@ -267,19 +295,12 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                                       gradient: const LinearGradient(
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
-                                        colors: [
-                                          Color(0xFFFCE7A6),
-                                          Color(0xFFF5D76E),
-                                        ],
+                                        colors: [Color(0xFFFCE7A6), Color(0xFFF5D76E)],
                                       ),
                                       borderRadius: BorderRadius.circular(16),
                                       border: Border.all(color: Colors.black, width: 3),
                                       boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0xFF000000),
-                                          offset: Offset(8, 8),
-                                          blurRadius: 0,
-                                        ),
+                                        BoxShadow(color: Color(0xFF000000), offset: Offset(8, 8), blurRadius: 0),
                                       ],
                                     ),
                                     child: SkinPreview(skin: skin),
@@ -302,6 +323,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                                     color: Color(0xFFFACC15),
                                     fontFamily: 'monospace',
                                     letterSpacing: 1.2,
+                                    shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
                                   ),
                                 ),
                               ),
@@ -344,11 +366,7 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF1A2342),
-              Color(0xFF0E1428),
-              Color(0xFF1F2A4A),
-            ],
+            colors: [Color(0xFF1A2342), Color(0xFF0E1428), Color(0xFF1F2A4A)],
           ),
         ),
         child: Padding(
@@ -466,106 +484,218 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ),
       );
 
-  Widget _zonesScreen() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF1A2342),
-              Color(0xFF0E1428),
-              Color(0xFF1F2A4A),
-            ],
-          ),
+  Widget _zonesScreen() {
+    const desc = [
+      'Masofaga kelganda 1.5s ochilib, keyin yana yo\'lakka qaytuvchi tuzoq',
+      'Eshik chapda chiqadi, katta chuqur sinadi, zabor ketgach yer qaytadi, eshik o\'ngga qochadi',
+      'Asabbuzar zona: soxta zamin, tosh yomg\'iri, qochuvchi yer, troll qutilar va qochuvchi eshik',
+      'Bosganda tushib ketadigan pol + nayzalar',
+      'Barcha tuzoqlar va sovg\'alar birga',
+    ];
+
+    const baseColor = Color(0xFF1E293B);
+    const accentColor = Color(0xFF38BDF8);
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1A2342), Color(0xFF0E1428), Color(0xFF1F2A4A)],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _pixelButton(
-                    label: 'HOME',
-                    icon: Icons.home,
-                    color: const Color(0xFF475569),
-                    onTap: () => setState(() => screen = ScreenType.hub),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _pixelButton(
+                  label: 'HOME',
+                  icon: Icons.home,
+                  color: const Color(0xFF475569),
+                  onTap: () => setState(() => screen = ScreenType.hub),
+                ),
+                const Text(
+                  '5 ZONA',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                    color: Color(0xFFFACC15),
+                    fontFamily: 'monospace',
+                    shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
                   ),
-                  const Text(
-                    '5 ZONA',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
-                      color: Color(0xFFFACC15),
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  const SizedBox(width: 100),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: 5,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) {
-                    final z = i + 1;
-                    const desc = [
-                      'Masofaga kelganda 1.5s ochilib, keyin yana yo\'lakka qaytuvchi tuzoq',
-                      'Eshik chapda chiqadi, katta chuqur sinadi, zabor ketgach yer qaytadi, eshik o\'ngga qochadi',
-                      'Asabbuzar zona: soxta zamin, tosh yomg\'iri, qochuvchi yer, troll qutilar va qochuvchi eshik',
-                      'Bosganda tushib ketadigan pol + nayzalar',
-                      'Barcha tuzoqlar va sovg\'alar birga',
-                    ];
-                    return Container(
+                ),
+                const SizedBox(width: 100),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Expanded(
+              child: ListView.separated(
+                itemCount: 5,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (_, i) {
+                  final z = i + 1;
+                  final unlocked = z <= unlockedZones;
+                  final completed = z < unlockedZones;
+
+                  return GestureDetector(
+                    onTap: unlocked ? () => startZone(z) : null,
+                    child: Container(
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Colors.white, Color(0xFFE2E8F0)],
+                          colors: unlocked
+                              ? [
+                                  Color.lerp(baseColor, accentColor, 0.12)!,
+                                  Color.lerp(baseColor, Colors.black, 0.15)!,
+                                ]
+                              : [
+                                  const Color(0xFF141A2E),
+                                  const Color(0xFF0E1428),
+                                ],
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.black, width: 2),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: unlocked ? accentColor.withAlpha(120) : Colors.black,
+                          width: 2.5,
+                        ),
                         boxShadow: const [
-                          BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
+                          BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
                         ],
                       ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                        title: Text(
-                          'ZONA $z',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontFamily: 'monospace',
-                            fontSize: 16,
-                          ),
-                        ),
-                        subtitle: Text(
-                          desc[i],
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
-                        ),
-                        trailing: _pixelButton(
-                          label: 'BOSHLASH',
-                          color: const Color(0xFF16A34A),
-                          onTap: () => startZone(z),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 54,
+                              height: 54,
+                              decoration: BoxDecoration(
+                                color: unlocked ? accentColor.withAlpha(35) : Colors.black.withAlpha(70),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: unlocked ? accentColor.withAlpha(150) : Colors.white.withAlpha(40),
+                                  width: 2,
+                                ),
+                              ),
+                              child: Icon(
+                                unlocked
+                                    ? (completed ? Icons.check_circle : Icons.lock_open)
+                                    : Icons.lock,
+                                color: unlocked
+                                    ? (completed ? const Color(0xFF22C55E) : accentColor)
+                                    : Colors.white.withAlpha(90),
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'ZONA $z',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontFamily: 'monospace',
+                                          fontSize: 18,
+                                          color: unlocked ? Colors.white : Colors.white.withAlpha(100),
+                                          letterSpacing: 1.2,
+                                          shadows: unlocked
+                                              ? const [Shadow(color: Color(0x88000000), offset: Offset(2, 2), blurRadius: 0)]
+                                              : null,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: unlocked ? accentColor.withAlpha(60) : Colors.black.withAlpha(90),
+                                          borderRadius: BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          completed ? 'TUGATILGAN' : '${i + 1}/5',
+                                          style: TextStyle(
+                                            color: unlocked
+                                                ? (completed ? const Color(0xFF22C55E) : const Color(0xFFFACC15))
+                                                : Colors.white.withAlpha(90),
+                                            fontWeight: FontWeight.w900,
+                                            fontFamily: 'monospace',
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    unlocked ? desc[i] : 'Bu zona qulflangan. Avval oldingi zonani tugating.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: unlocked ? const Color(0xFFE2E8F0) : Colors.white.withAlpha(80),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            if (unlocked)
+                              _pixelButton(
+                                label: completed ? 'QAYTA' : 'BOSHLASH',
+                                color: completed ? const Color(0xFF2563EB) : const Color(0xFF16A34A),
+                                compact: true,
+                                onTap: () => startZone(z),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(70),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: Colors.white.withAlpha(40), width: 2),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.lock, color: Colors.white54, size: 16),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'QULF',
+                                      style: TextStyle(
+                                        color: Colors.white54,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   Widget _playScreen() => Stack(
         children: [
-          GameWidget(
-            key: ValueKey('zone_${zone}_$gameSessionId'),
-            game: game,
-          ),
+          GameWidget(key: ValueKey('zone_${zone}_$gameSessionId'), game: game),
           Positioned(
             top: 10,
             left: 12,
@@ -575,20 +705,28 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
                   label: 'ZONALAR',
                   icon: Icons.list,
                   color: const Color(0xFF475569),
-                  onTap: () => setState(() {
-                    showWinOverlay = false;
-                    screen = ScreenType.zones;
-                  }),
+                  onTap: () {
+                    game.left = false;
+                    game.right = false;
+                    setState(() {
+                      showWinOverlay = false;
+                      screen = ScreenType.zones;
+                    });
+                  },
                 ),
                 const SizedBox(width: 8),
                 _pixelButton(
                   label: 'HOME',
                   icon: Icons.home,
                   color: const Color(0xFF475569),
-                  onTap: () => setState(() {
-                    showWinOverlay = false;
-                    screen = ScreenType.hub;
-                  }),
+                  onTap: () {
+                    game.left = false;
+                    game.right = false;
+                    setState(() {
+                      showWinOverlay = false;
+                      screen = ScreenType.hub;
+                    });
+                  },
                 ),
               ],
             ),
@@ -617,46 +755,13 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
             left: 18,
             child: Row(
               children: [
-                _moveBtn(Icons.arrow_left, (v) => game.left = v),
-                const SizedBox(width: 12),
-                _moveBtn(Icons.arrow_right, (v) => game.right = v),
+                _moveBtn(Icons.arrow_left, (v) => game.left = v, isLeft: true),
+                const SizedBox(width: 14),
+                _moveBtn(Icons.arrow_right, (v) => game.right = v, isLeft: false),
               ],
             ),
           ),
-          Positioned(
-            bottom: 18,
-            right: 18,
-            child: GestureDetector(
-              onTapDown: (_) => game.player.jump(),
-              child: Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFEF4444), Color(0xFF991B1B)],
-                  ),
-                  border: Border.all(color: Colors.black, width: 4),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
-                  ],
-                ),
-                child: const Center(
-                  child: Text(
-                    'JUMP',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontFamily: 'monospace',
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          Positioned(bottom: 18, right: 18, child: _jumpButton()),
           if (showWinOverlay)
             Center(
               child: Container(
@@ -719,28 +824,134 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ],
       );
 
-  Widget _moveBtn(IconData icon, void Function(bool) onState) => Listener(
-        onPointerDown: (_) => onState(true),
-        onPointerUp: (_) => onState(false),
-        onPointerCancel: (_) => onState(false),
-        child: Container(
-          width: 66,
-          height: 66,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF475569), Color(0xFF1E293B)],
-            ),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.black, width: 3),
-            boxShadow: const [
-              BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
-            ],
+  // ===== CHIROYLI HARAKAT TUGMASI =====
+  Widget _moveBtn(IconData icon, void Function(bool) onState, {bool isLeft = true}) {
+    return Listener(
+      onPointerDown: (_) => onState(true),
+      onPointerUp: (_) => onState(false),
+      onPointerCancel: (_) => onState(false),
+      child: Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isLeft
+                ? [const Color(0xFF64748B), const Color(0xFF334155), const Color(0xFF1E293B)]
+                : [const Color(0xFF64748B), const Color(0xFF334155), const Color(0xFF1E293B)],
           ),
-          child: Icon(icon, color: Colors.white, size: 36),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.black, width: 3.5),
+          boxShadow: const [
+            BoxShadow(color: Color(0xFF000000), offset: Offset(0, 6), blurRadius: 0),
+            BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
+          ],
         ),
-      );
+        child: Stack(
+          children: [
+            Positioned(
+              top: 5,
+              left: 8,
+              right: 8,
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(75),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 5,
+              left: 8,
+              right: 8,
+              child: Container(
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(110),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Center(
+              child: Icon(
+                icon,
+                color: Colors.white,
+                size: 42,
+                shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===== CHIROYLI JUMP TUGMASI =====
+  Widget _jumpButton() {
+    return Listener(
+      onPointerDown: (_) => game.player.jump(),
+      child: Container(
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF87171), Color(0xFFEF4444), Color(0xFF991B1B)],
+          ),
+          border: Border.all(color: Colors.black, width: 4.5),
+          boxShadow: const [
+            BoxShadow(color: Color(0xFF000000), offset: Offset(0, 7), blurRadius: 0),
+            BoxShadow(color: Color(0xFF000000), offset: Offset(6, 6), blurRadius: 0),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 9,
+              left: 16,
+              right: 16,
+              child: Container(
+                height: 14,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(65),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 10,
+              left: 20,
+              right: 20,
+              child: Container(
+                height: 7,
+                decoration: BoxDecoration(
+                  color: Colors.black.withAlpha(90),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            ),
+            const Center(
+              child: Text(
+                'JUMP',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontFamily: 'monospace',
+                  fontSize: 17,
+                  letterSpacing: 1.5,
+                  shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _HubBgPainter extends CustomPainter {
@@ -1139,7 +1350,9 @@ class PixelCharacterPainter extends CustomPainter {
       old.facingRight != facingRight ||
       old.scaleFactor != scaleFactor ||
       old.opacity != opacity ||
-      old.clock != clock || old.phone != phone || old.airborne != airborne;
+      old.clock != clock ||
+      old.phone != phone ||
+      old.airborne != airborne;
 }
 
 class PixelDoorPainter extends CustomPainter {
@@ -1176,23 +1389,9 @@ class PixelDoorPainter extends CustomPainter {
 }
 
 class _TreeParticle {
-  double x;
-  double y;
-  double vx;
-  double vy;
-  double size;
+  double x, y, vx, vy, size, life;
   Color color;
-  double life;
-
-  _TreeParticle({
-    required this.x,
-    required this.y,
-    required this.vx,
-    required this.vy,
-    required this.size,
-    required this.color,
-    required this.life,
-  });
+  _TreeParticle({required this.x, required this.y, required this.vx, required this.vy, required this.size, required this.color, required this.life});
 }
 
 class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasGameReference<DevilPixelGame> {
@@ -1204,14 +1403,8 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
 
   static const double _u = 16.0;
 
-  InteractiveMinecraftTree({
-    required this.isBirch,
-    required double trunkX,
-    required this.groundY,
-  }) : super(
-          position: Vector2(trunkX - 3 * _u, groundY - 10 * _u),
-          size: Vector2(7 * _u, 10 * _u),
-        );
+  InteractiveMinecraftTree({required this.isBirch, required double trunkX, required this.groundY})
+      : super(position: Vector2(trunkX - 3 * _u, groundY - 10 * _u), size: Vector2(7 * _u, 10 * _u));
 
   Rect get canopyWalkRect {
     final topY = position.y + 1.2 * _u;
@@ -1231,26 +1424,22 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
       final col = isLeaf
           ? (i % 3 == 0 ? const Color(0xFF5D993A) : const Color(0xFF3E6B29))
           : (isBirch ? const Color(0xFFE5E7EB) : const Color(0xFF6D4C2F));
-      _particles.add(
-        _TreeParticle(
-          x: size.x * 0.5 + (_rng.nextDouble() - 0.5) * 44,
-          y: size.y * 0.45 + (_rng.nextDouble() - 0.5) * 48,
-          vx: (_rng.nextDouble() - 0.5) * 190,
-          vy: -60 - _rng.nextDouble() * 140,
-          size: 6 + _rng.nextDouble() * 6,
-          color: col,
-          life: 0.75 + _rng.nextDouble() * 0.35,
-        ),
-      );
+      _particles.add(_TreeParticle(
+        x: size.x * 0.5 + (_rng.nextDouble() - 0.5) * 44,
+        y: size.y * 0.45 + (_rng.nextDouble() - 0.5) * 48,
+        vx: (_rng.nextDouble() - 0.5) * 190,
+        vy: -60 - _rng.nextDouble() * 140,
+        size: 6 + _rng.nextDouble() * 6,
+        color: col,
+        life: 0.75 + _rng.nextDouble() * 0.35,
+      ));
     }
     game.onBanner?.call(isBirch ? 'Qayin daraxti buzildi!' : 'Eman daraxti buzildi!');
   }
 
   @override
   void onTapDown(TapDownEvent event) {
-    if (!broken) {
-      breakTree();
-    }
+    if (!broken) breakTree();
   }
 
   void _px(Canvas canvas, double x, double y, double w, double h, Color color) {
@@ -1265,9 +1454,7 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      if (p.life <= 0) {
-        _particles.remove(p);
-      }
+      if (p.life <= 0) _particles.remove(p);
     }
   }
 
@@ -1328,7 +1515,6 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
 
 class MinecraftSceneryComponent extends PositionComponent {
   final double groundY;
-
   MinecraftSceneryComponent({required this.groundY}) : super() {
     position = Vector2.zero();
   }
@@ -1352,12 +1538,7 @@ class MinecraftSceneryComponent extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
     for (final gx in [120.0, 290.0, 410.0, 520.0, 650.0, 790.0, 950.0, 1120.0]) {
-      _drawGrassTuft(
-        canvas,
-        gx,
-        groundY,
-        withFlower: gx == 410.0 || gx == 790.0,
-      );
+      _drawGrassTuft(canvas, gx, groundY, withFlower: gx == 410.0 || gx == 790.0);
     }
   }
 }
@@ -1398,9 +1579,7 @@ class FloorBlock extends PositionComponent {
   double fallVy = 0;
   double alpha = 1.0;
 
-  final double baseX;
-  final double baseY;
-  final double baseWidth;
+  final double baseX, baseY, baseWidth;
   final bool showSteps;
   final FloorTheme theme;
 
@@ -1483,11 +1662,7 @@ class TempWallComponent extends PositionComponent {
   double timer = 0;
   final VoidCallback? onExpired;
 
-  TempWallComponent({
-    required super.position,
-    required super.size,
-    this.onExpired,
-  });
+  TempWallComponent({required super.position, required super.size, this.onExpired});
 
   void spawnFor(double seconds) {
     active = true;
@@ -1510,10 +1685,7 @@ class TempWallComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (!active) return;
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.x, size.y),
-      Paint()..color = const Color(0xFF050505),
-    );
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), Paint()..color = const Color(0xFF050505));
   }
 }
 
@@ -1523,12 +1695,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   final void Function(String msg)? onBanner;
   final VoidCallback? onZoneFinished;
 
-  DevilPixelGame({
-    required this.skin,
-    required this.zone,
-    this.onBanner,
-    this.onZoneFinished,
-  });
+  DevilPixelGame({required this.skin, required this.zone, this.onBanner, this.onZoneFinished});
 
   late AnimatedHero player;
   late FinishDoorComponent finishDoor;
@@ -1567,8 +1734,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   }
 
   @override
-  Color backgroundColor() =>
-      zone == 3 || zone == 4 ? const Color(0xFF3B2412) : const Color(0xFFE5A50A);
+  Color backgroundColor() => zone == 4 ? const Color(0xFF3B2412) : const Color(0xFFE5A50A);
 
   @override
   Future<void> onLoad() async {
@@ -1581,13 +1747,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     } else if (zone == 4) {
       _zone4 = Zone4Controller(this)..load();
     } else {
-      final blk = FloorBlock(
-        baseX: 0,
-        baseY: groundY,
-        baseWidth: 2400,
-        height: 700,
-        showSteps: true,
-      );
+      final blk = FloorBlock(baseX: 0, baseY: groundY, baseWidth: 2400, height: 700, showSteps: true);
       blocks.add(blk);
       add(blk);
 
@@ -1616,9 +1776,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     if (footY < groundY - 6 || footY > groundY + 20) return false;
     for (final blk in blocks) {
       if (blk.visible && !blk.falling && blk.size.x > 0) {
-        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
-          return true;
-        }
+        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) return true;
       }
     }
     return false;
@@ -1631,9 +1789,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       final overX = (centerFoot >= r.left && centerFoot <= r.right) ||
           (leftFoot >= r.left && leftFoot <= r.right) ||
           (rightFoot >= r.left && rightFoot <= r.right);
-      if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) {
-        return r.top;
-      }
+      if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) return r.top;
     }
     return null;
   }
@@ -1669,9 +1825,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     player.scaleFactor = 1.0;
     player.opacity = 1.0;
 
-    for (final t in trees) {
-      t.restoreTree();
-    }
+    for (final t in trees) t.restoreTree();
 
     if (zone == 1) {
       _zone1?.reset();
@@ -1684,9 +1838,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     } else {
       finishDoor.isOpen = false;
       finishDoor.openProgress = 0;
-      for (final s in _spears) {
-        s.removeFromParent();
-      }
+      for (final s in _spears) s.removeFromParent();
       _spears.clear();
     }
   }
@@ -1820,6 +1972,22 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     }
   }
 
+  Iterable<Rect> _solidRects() sync* {
+    for (final blk in game.blocks) {
+      if (blk.visible && !blk.falling && blk.size.x > 0) {
+        yield Rect.fromLTWH(blk.position.x, blk.position.y, blk.size.x, blk.size.y);
+      }
+    }
+    final wall = game.z2Wall;
+    if (wall != null && wall.active) {
+      yield Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
+    }
+    final z3w = game.z3Wall;
+    if (z3w != null && z3w.visible && !z3w.falling) {
+      yield Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
+    }
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -1852,34 +2020,17 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       animTimer = 0;
     }
 
-    final prevX = position.x;
-    final nextX = (position.x + dir * 215 * game.speedMult * dt)
-        .clamp(10.0, game.maxPlayerX)
-        .toDouble();
+    var nextX = (position.x + dir * 215 * game.speedMult * dt).clamp(10.0, game.maxPlayerX).toDouble();
 
-    final wall = game.z2Wall;
-    if (wall != null && wall.active) {
-      final wRect = Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
-      final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
-      if (nextRect.overlaps(wRect)) {
-        position.x = prevX;
-      } else {
-        position.x = nextX;
-      }
-    } else {
-      final z3w = game.z3Wall;
-      if (z3w != null && z3w.visible && !z3w.falling) {
-        final wRect = Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
-        final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
-        if (nextRect.overlaps(wRect)) {
-          position.x = prevX;
-        } else {
-          position.x = nextX;
+    if (dir != 0) {
+      for (final r in _solidRects()) {
+        final test = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+        if (test.overlaps(r)) {
+          nextX = dir > 0 ? r.left - size.x : r.right;
         }
-      } else {
-        position.x = nextX;
       }
     }
+    position.x = nextX;
 
     vy += 940 * dt;
     final prevBottom = position.y + size.y;
@@ -1890,27 +2041,49 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     final rightFoot = position.x + size.x * 0.75;
     final centerFoot = position.x + size.x * 0.5;
 
-    final treeTop = vy >= 0
-        ? game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom)
-        : null;
+    bool landed = false;
 
-    final hasFloorUnder = vy >= 0 &&
-        prevBottom <= game.groundY + 14 &&
-        nextBottom >= game.groundY &&
-        (game.isGroundSolidAt(leftFoot, game.groundY) ||
-            game.isGroundSolidAt(rightFoot, game.groundY) ||
-            game.isGroundSolidAt(centerFoot, game.groundY));
+    if (vy >= 0) {
+      double? surfaceY = game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom);
 
-    if (treeTop != null) {
-      position.y = treeTop - size.y;
-      vy = 0;
-      grounded = true;
-    } else if (hasFloorUnder) {
-      position.y = game.groundY - size.y;
-      vy = 0;
-      grounded = true;
-    } else {
+      for (final blk in game.blocks) {
+        if (!blk.visible || blk.falling || blk.size.x <= 0) continue;
+        final top = blk.position.y;
+        final overlapX = rightFoot >= blk.position.x && leftFoot <= blk.position.x + blk.size.x;
+        if (overlapX && prevBottom <= top + 1.0 && nextBottom >= top) {
+          surfaceY = surfaceY == null ? top : min(surfaceY, top);
+        }
+      }
+
+      if (surfaceY != null) {
+        position.y = surfaceY - size.y;
+        vy = 0;
+        grounded = true;
+        landed = true;
+      }
+    }
+
+    if (!landed) {
       grounded = false;
+      final pRect = Rect.fromLTWH(position.x, position.y, size.x, size.y);
+      for (final r in _solidRects()) {
+        if (pRect.overlaps(r)) {
+          if (prevBottom <= r.top + 24) {
+            position.y = r.top - size.y;
+            vy = 0;
+            grounded = true;
+          } else {
+            final pushLeft = pRect.right - r.left;
+            final pushRight = r.right - pRect.left;
+            if (pushLeft < pushRight) {
+              position.x = r.left - size.x;
+            } else {
+              position.x = r.right;
+            }
+          }
+          break;
+        }
+      }
     }
 
     if (position.y > 760) {

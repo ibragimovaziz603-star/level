@@ -15,7 +15,7 @@ export 'pixel_sprite.dart';
 final Map<String, PixelSprite> kSprites = {
   'teacher_azam': teacherAzamSprite,
   'aslamboy': aslamboySprite,
-  'sherzot': sherzotSprite,
+  'sherzod': sherzotSprite,   // ← kalit 'sherzod' (main.dart dagi kind bilan mos)
   'ilxom': ilxomSprite,
   'trump': trumpSprite,
   'musk': muskSprite,

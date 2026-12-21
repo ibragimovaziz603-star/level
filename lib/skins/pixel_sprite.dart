@@ -40,14 +40,24 @@ class PixelSprite {
 
   Future<void> load() async {
     if (image != null) return;
+
     final bytes = Uint8List(cols * rows * 4);
     const abc = '0123456789abcdefghijklmnopqrstuvwxyz';
+
     for (int r = 0; r < rows; r++) {
+      if (r >= data.length) break;
       final line = data[r];
+
       for (int c = 0; c < cols; c++) {
+        if (c >= line.length) continue;
+
         final ch = line[c];
-        if (ch == '.') continue;
-        final col = palette[abc.indexOf(ch)];
+        if (ch == '.' || ch == ' ') continue;
+
+        final idx = abc.indexOf(ch);
+        if (idx < 0 || idx >= palette.length) continue;
+
+        final col = palette[idx];
         final o = (r * cols + c) * 4;
         bytes[o] = (col >> 16) & 0xFF;
         bytes[o + 1] = (col >> 8) & 0xFF;
@@ -55,6 +65,7 @@ class PixelSprite {
         bytes[o + 3] = 0xFF;
       }
     }
+
     final done = Completer<ui.Image>();
     ui.decodeImageFromPixels(
       bytes,
@@ -109,7 +120,6 @@ class PixelSprite {
       bob = sin(clock * 2.2) * 0.45;
     }
 
-    // XIRALIKNI TUZATISH: isAntiAlias = false, FilterQuality.none
     final paint = Paint()
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.none
@@ -118,8 +128,18 @@ class PixelSprite {
     void part(int c0, int r0, int c1, int r1, double dx, double dy) {
       canvas.drawImageRect(
         img,
-        Rect.fromLTRB(c0.toDouble(), r0.toDouble(), c1.toDouble(), r1.toDouble()),
-        Rect.fromLTWH(x0 + (c0 + dx) * s, (r0 + dy) * s, (c1 - c0) * s, (r1 - r0) * s),
+        Rect.fromLTRB(
+          c0.toDouble(),
+          r0.toDouble(),
+          c1.toDouble(),
+          r1.toDouble(),
+        ),
+        Rect.fromLTWH(
+          x0 + (c0 + dx) * s,
+          (r0 + dy) * s,
+          (c1 - c0) * s,
+          (r1 - r0) * s,
+        ),
         paint,
       );
     }
@@ -134,7 +154,12 @@ class PixelSprite {
         final srcT = legSrcTop + i * bh;
         canvas.drawImageRect(
           img,
-          Rect.fromLTRB(c0.toDouble(), srcT.toDouble(), c1.toDouble(), (srcT + bh).toDouble()),
+          Rect.fromLTRB(
+            c0.toDouble(),
+            srcT.toDouble(),
+            c1.toDouble(),
+            (srcT + bh).toDouble(),
+          ),
           Rect.fromLTWH(
             x0 + (c0 + p * f) * s,
             (legSrcTop + i * bh * k) * s,

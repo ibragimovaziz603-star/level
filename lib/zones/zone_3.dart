@@ -3,7 +3,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../main.dart';
 
-/// ZONA 3 — QORA ASOSLI QIZIL BOBA (yerga sal botgan) + YER TUSHISHI + DEVOR + ESHIK + KINOPKA
+/// ZONA 3 — 1-ZONA USLUBIDA + QORA ASOSLI QIZIL BOBA + YER TUSHISHI + DEVOR + ESHIK + KINOPKA
 class Zone3Controller {
   final DevilPixelGame game;
   Zone3Controller(this.game);
@@ -58,8 +58,6 @@ class Zone3Controller {
   bool get canFinish => _doorLowered && _doorY >= _doorRestY - 5;
 
   void load() {
-    final theme = game.floorTheme;
-
     FloorBlock mk(double x, double w, {double height = 700}) {
       final b = FloorBlock(
         baseX: x,
@@ -67,7 +65,6 @@ class Zone3Controller {
         baseWidth: w,
         height: height,
         showSteps: false,
-        theme: theme,
       );
       game.blocks.add(b);
       game.add(b);
