@@ -10,6 +10,7 @@ import 'zones/zone_1.dart';
 import 'zones/zone_2.dart';
 import 'zones/zone_3.dart';
 import 'zones/zone_4.dart';
+import 'zones/zone_5.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,9 +67,8 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
   int gameSessionId = 0;
   String? banner;
   bool showWinOverlay = false;
-  late DevilPixelGame game;
-
   int unlockedZones = 1;
+  late DevilPixelGame game;
 
   @override
   void initState() {
@@ -180,7 +180,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         onSolo: () => setState(() => screen = ScreenType.hub),
       );
 
-  // ===== PIXEL KNOPKA =====
   Widget _pixelButton({
     required String label,
     required Color color,
@@ -824,7 +823,6 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         ],
       );
 
-  // ===== CHIROYLI HARAKAT TUGMASI =====
   Widget _moveBtn(IconData icon, void Function(bool) onState, {bool isLeft = true}) {
     return Listener(
       onPointerDown: (_) => onState(true),
@@ -834,12 +832,10 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
         width: 76,
         height: 76,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: isLeft
-                ? [const Color(0xFF64748B), const Color(0xFF334155), const Color(0xFF1E293B)]
-                : [const Color(0xFF64748B), const Color(0xFF334155), const Color(0xFF1E293B)],
+            colors: [Color(0xFF64748B), Color(0xFF334155), Color(0xFF1E293B)],
           ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Colors.black, width: 3.5),
@@ -848,106 +844,41 @@ class _PixelDevilAppState extends State<PixelDevilApp> {
             BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
           ],
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 5,
-              left: 8,
-              right: 8,
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(75),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 5,
-              left: 8,
-              right: 8,
-              child: Container(
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.black.withAlpha(110),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Center(
-              child: Icon(
-                icon,
-                color: Colors.white,
-                size: 42,
-                shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
-              ),
-            ),
-          ],
-        ),
+        child: Icon(icon, color: Colors.white, size: 40),
       ),
     );
   }
 
-  // ===== CHIROYLI JUMP TUGMASI =====
   Widget _jumpButton() {
-    return Listener(
-      onPointerDown: (_) => game.player.jump(),
+    return GestureDetector(
+      onTapDown: (_) => game.player.jump(),
       child: Container(
-        width: 88,
-        height: 88,
+        width: 84,
+        height: 84,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFF87171), Color(0xFFEF4444), Color(0xFF991B1B)],
+            colors: [Color(0xFFEF4444), Color(0xFFB91C1C), Color(0xFF7F1D1D)],
           ),
-          border: Border.all(color: Colors.black, width: 4.5),
+          border: Border.all(color: Colors.black, width: 4),
           boxShadow: const [
-            BoxShadow(color: Color(0xFF000000), offset: Offset(0, 7), blurRadius: 0),
-            BoxShadow(color: Color(0xFF000000), offset: Offset(6, 6), blurRadius: 0),
+            BoxShadow(color: Color(0xFF000000), offset: Offset(0, 6), blurRadius: 0),
+            BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
           ],
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 9,
-              left: 16,
-              right: 16,
-              child: Container(
-                height: 14,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(65),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+        child: const Center(
+          child: Text(
+            'JUMP',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontFamily: 'monospace',
+              fontSize: 15,
+              letterSpacing: 1.2,
             ),
-            Positioned(
-              bottom: 10,
-              left: 20,
-              right: 20,
-              child: Container(
-                height: 7,
-                decoration: BoxDecoration(
-                  color: Colors.black.withAlpha(90),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-              ),
-            ),
-            const Center(
-              child: Text(
-                'JUMP',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontFamily: 'monospace',
-                  fontSize: 17,
-                  letterSpacing: 1.5,
-                  shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1350,9 +1281,7 @@ class PixelCharacterPainter extends CustomPainter {
       old.facingRight != facingRight ||
       old.scaleFactor != scaleFactor ||
       old.opacity != opacity ||
-      old.clock != clock ||
-      old.phone != phone ||
-      old.airborne != airborne;
+      old.clock != clock || old.phone != phone || old.airborne != airborne;
 }
 
 class PixelDoorPainter extends CustomPainter {
@@ -1389,9 +1318,23 @@ class PixelDoorPainter extends CustomPainter {
 }
 
 class _TreeParticle {
-  double x, y, vx, vy, size, life;
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double size;
   Color color;
-  _TreeParticle({required this.x, required this.y, required this.vx, required this.vy, required this.size, required this.color, required this.life});
+  double life;
+
+  _TreeParticle({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+    required this.life,
+  });
 }
 
 class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasGameReference<DevilPixelGame> {
@@ -1403,8 +1346,14 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
 
   static const double _u = 16.0;
 
-  InteractiveMinecraftTree({required this.isBirch, required double trunkX, required this.groundY})
-      : super(position: Vector2(trunkX - 3 * _u, groundY - 10 * _u), size: Vector2(7 * _u, 10 * _u));
+  InteractiveMinecraftTree({
+    required this.isBirch,
+    required double trunkX,
+    required this.groundY,
+  }) : super(
+          position: Vector2(trunkX - 3 * _u, groundY - 10 * _u),
+          size: Vector2(7 * _u, 10 * _u),
+        );
 
   Rect get canopyWalkRect {
     final topY = position.y + 1.2 * _u;
@@ -1424,22 +1373,26 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
       final col = isLeaf
           ? (i % 3 == 0 ? const Color(0xFF5D993A) : const Color(0xFF3E6B29))
           : (isBirch ? const Color(0xFFE5E7EB) : const Color(0xFF6D4C2F));
-      _particles.add(_TreeParticle(
-        x: size.x * 0.5 + (_rng.nextDouble() - 0.5) * 44,
-        y: size.y * 0.45 + (_rng.nextDouble() - 0.5) * 48,
-        vx: (_rng.nextDouble() - 0.5) * 190,
-        vy: -60 - _rng.nextDouble() * 140,
-        size: 6 + _rng.nextDouble() * 6,
-        color: col,
-        life: 0.75 + _rng.nextDouble() * 0.35,
-      ));
+      _particles.add(
+        _TreeParticle(
+          x: size.x * 0.5 + (_rng.nextDouble() - 0.5) * 44,
+          y: size.y * 0.45 + (_rng.nextDouble() - 0.5) * 48,
+          vx: (_rng.nextDouble() - 0.5) * 190,
+          vy: -60 - _rng.nextDouble() * 140,
+          size: 6 + _rng.nextDouble() * 6,
+          color: col,
+          life: 0.75 + _rng.nextDouble() * 0.35,
+        ),
+      );
     }
     game.onBanner?.call(isBirch ? 'Qayin daraxti buzildi!' : 'Eman daraxti buzildi!');
   }
 
   @override
   void onTapDown(TapDownEvent event) {
-    if (!broken) breakTree();
+    if (!broken) {
+      breakTree();
+    }
   }
 
   void _px(Canvas canvas, double x, double y, double w, double h, Color color) {
@@ -1454,7 +1407,9 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
-      if (p.life <= 0) _particles.remove(p);
+      if (p.life <= 0) {
+        _particles.remove(p);
+      }
     }
   }
 
@@ -1515,6 +1470,7 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
 
 class MinecraftSceneryComponent extends PositionComponent {
   final double groundY;
+
   MinecraftSceneryComponent({required this.groundY}) : super() {
     position = Vector2.zero();
   }
@@ -1538,7 +1494,12 @@ class MinecraftSceneryComponent extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
     for (final gx in [120.0, 290.0, 410.0, 520.0, 650.0, 790.0, 950.0, 1120.0]) {
-      _drawGrassTuft(canvas, gx, groundY, withFlower: gx == 410.0 || gx == 790.0);
+      _drawGrassTuft(
+        canvas,
+        gx,
+        groundY,
+        withFlower: gx == 410.0 || gx == 790.0,
+      );
     }
   }
 }
@@ -1579,7 +1540,9 @@ class FloorBlock extends PositionComponent {
   double fallVy = 0;
   double alpha = 1.0;
 
-  final double baseX, baseY, baseWidth;
+  final double baseX;
+  final double baseY;
+  final double baseWidth;
   final bool showSteps;
   final FloorTheme theme;
 
@@ -1662,7 +1625,11 @@ class TempWallComponent extends PositionComponent {
   double timer = 0;
   final VoidCallback? onExpired;
 
-  TempWallComponent({required super.position, required super.size, this.onExpired});
+  TempWallComponent({
+    required super.position,
+    required super.size,
+    this.onExpired,
+  });
 
   void spawnFor(double seconds) {
     active = true;
@@ -1685,7 +1652,10 @@ class TempWallComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (!active) return;
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), Paint()..color = const Color(0xFF050505));
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
+      Paint()..color = const Color(0xFF050505),
+    );
   }
 }
 
@@ -1695,7 +1665,12 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   final void Function(String msg)? onBanner;
   final VoidCallback? onZoneFinished;
 
-  DevilPixelGame({required this.skin, required this.zone, this.onBanner, this.onZoneFinished});
+  DevilPixelGame({
+    required this.skin,
+    required this.zone,
+    this.onBanner,
+    this.onZoneFinished,
+  });
 
   late AnimatedHero player;
   late FinishDoorComponent finishDoor;
@@ -1705,6 +1680,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   Zone2Controller? _zone2;
   Zone3Controller? _zone3;
   Zone4Controller? _zone4;
+  Zone5Controller? _zone5;
   FloorTheme get floorTheme => zone == 3 ? FloorTheme.darkBrown : FloorTheme.classic;
 
   final Random _rng = Random();
@@ -1734,7 +1710,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
   }
 
   @override
-  Color backgroundColor() => zone == 4 ? const Color(0xFF3B2412) : const Color(0xFFE5A50A);
+  Color backgroundColor() =>
+      zone == 3 || zone == 4 ? const Color(0xFF3B2412) : const Color(0xFFE5A50A);
 
   @override
   Future<void> onLoad() async {
@@ -1747,25 +1724,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     } else if (zone == 4) {
       _zone4 = Zone4Controller(this)..load();
     } else {
-      final blk = FloorBlock(baseX: 0, baseY: groundY, baseWidth: 2400, height: 700, showSteps: true);
-      blocks.add(blk);
-      add(blk);
-
-      finishDoor = FinishDoorComponent(position: Vector2(820, groundY - 76), size: Vector2(56, 76));
-      add(finishDoor);
-
-      if (zone == 5) {
-        final p1 = SpearPort(position: Vector2(250, groundY - 32), dirX: 1);
-        final p2 = SpearPort(position: Vector2(560, groundY - 32), dirX: -1);
-        _ports.addAll([p1, p2]);
-        addAll([p1, p2]);
-      }
-      if (zone == 5) {
-        final b1 = MysteryBox(position: Vector2(335, groundY - 42));
-        final b2 = MysteryBox(position: Vector2(645, groundY - 42));
-        _boxes.addAll([b1, b2]);
-        addAll([b1, b2]);
-      }
+      _zone5 = Zone5Controller(this)..load();
     }
 
     player = AnimatedHero(skin: skin)..position = startPos.clone();
@@ -1776,7 +1735,9 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     if (footY < groundY - 6 || footY > groundY + 20) return false;
     for (final blk in blocks) {
       if (blk.visible && !blk.falling && blk.size.x > 0) {
-        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) return true;
+        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
+          return true;
+        }
       }
     }
     return false;
@@ -1789,7 +1750,9 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       final overX = (centerFoot >= r.left && centerFoot <= r.right) ||
           (leftFoot >= r.left && leftFoot <= r.right) ||
           (rightFoot >= r.left && rightFoot <= r.right);
-      if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) return r.top;
+      if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) {
+        return r.top;
+      }
     }
     return null;
   }
@@ -1825,7 +1788,9 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     player.scaleFactor = 1.0;
     player.opacity = 1.0;
 
-    for (final t in trees) t.restoreTree();
+    for (final t in trees) {
+      t.restoreTree();
+    }
 
     if (zone == 1) {
       _zone1?.reset();
@@ -1836,10 +1801,7 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
     } else if (zone == 4) {
       _zone4?.reset();
     } else {
-      finishDoor.isOpen = false;
-      finishDoor.openProgress = 0;
-      for (final s in _spears) s.removeFromParent();
-      _spears.clear();
+      _zone5?.reset();
     }
   }
 
@@ -1855,6 +1817,8 @@ class DevilPixelGame extends FlameGame with KeyboardEvents {
       _zone3?.update(dt);
     } else if (zone == 4) {
       _zone4?.update(dt);
+    } else if (zone == 5) {
+      _zone5?.update(dt);
     }
 
     if (enteringDoor && !finished) {
@@ -1972,22 +1936,6 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     }
   }
 
-  Iterable<Rect> _solidRects() sync* {
-    for (final blk in game.blocks) {
-      if (blk.visible && !blk.falling && blk.size.x > 0) {
-        yield Rect.fromLTWH(blk.position.x, blk.position.y, blk.size.x, blk.size.y);
-      }
-    }
-    final wall = game.z2Wall;
-    if (wall != null && wall.active) {
-      yield Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
-    }
-    final z3w = game.z3Wall;
-    if (z3w != null && z3w.visible && !z3w.falling) {
-      yield Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
-    }
-  }
-
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -2020,17 +1968,34 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       animTimer = 0;
     }
 
-    var nextX = (position.x + dir * 215 * game.speedMult * dt).clamp(10.0, game.maxPlayerX).toDouble();
+    final prevX = position.x;
+    final nextX = (position.x + dir * 215 * game.speedMult * dt)
+        .clamp(10.0, game.maxPlayerX)
+        .toDouble();
 
-    if (dir != 0) {
-      for (final r in _solidRects()) {
-        final test = Rect.fromLTWH(nextX, position.y, size.x, size.y);
-        if (test.overlaps(r)) {
-          nextX = dir > 0 ? r.left - size.x : r.right;
+    final wall = game.z2Wall;
+    if (wall != null && wall.active) {
+      final wRect = Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
+      final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+      if (nextRect.overlaps(wRect)) {
+        position.x = prevX;
+      } else {
+        position.x = nextX;
+      }
+    } else {
+      final z3w = game.z3Wall;
+      if (z3w != null && z3w.visible && !z3w.falling) {
+        final wRect = Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
+        final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+        if (nextRect.overlaps(wRect)) {
+          position.x = prevX;
+        } else {
+          position.x = nextX;
         }
+      } else {
+        position.x = nextX;
       }
     }
-    position.x = nextX;
 
     vy += 940 * dt;
     final prevBottom = position.y + size.y;
@@ -2041,49 +2006,27 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     final rightFoot = position.x + size.x * 0.75;
     final centerFoot = position.x + size.x * 0.5;
 
-    bool landed = false;
+    final treeTop = vy >= 0
+        ? game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom)
+        : null;
 
-    if (vy >= 0) {
-      double? surfaceY = game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom);
+    final hasFloorUnder = vy >= 0 &&
+        prevBottom <= game.groundY + 14 &&
+        nextBottom >= game.groundY &&
+        (game.isGroundSolidAt(leftFoot, game.groundY) ||
+            game.isGroundSolidAt(rightFoot, game.groundY) ||
+            game.isGroundSolidAt(centerFoot, game.groundY));
 
-      for (final blk in game.blocks) {
-        if (!blk.visible || blk.falling || blk.size.x <= 0) continue;
-        final top = blk.position.y;
-        final overlapX = rightFoot >= blk.position.x && leftFoot <= blk.position.x + blk.size.x;
-        if (overlapX && prevBottom <= top + 1.0 && nextBottom >= top) {
-          surfaceY = surfaceY == null ? top : min(surfaceY, top);
-        }
-      }
-
-      if (surfaceY != null) {
-        position.y = surfaceY - size.y;
-        vy = 0;
-        grounded = true;
-        landed = true;
-      }
-    }
-
-    if (!landed) {
+    if (treeTop != null) {
+      position.y = treeTop - size.y;
+      vy = 0;
+      grounded = true;
+    } else if (hasFloorUnder) {
+      position.y = game.groundY - size.y;
+      vy = 0;
+      grounded = true;
+    } else {
       grounded = false;
-      final pRect = Rect.fromLTWH(position.x, position.y, size.x, size.y);
-      for (final r in _solidRects()) {
-        if (pRect.overlaps(r)) {
-          if (prevBottom <= r.top + 24) {
-            position.y = r.top - size.y;
-            vy = 0;
-            grounded = true;
-          } else {
-            final pushLeft = pRect.right - r.left;
-            final pushRight = r.right - pRect.left;
-            if (pushLeft < pushRight) {
-              position.x = r.left - size.x;
-            } else {
-              position.x = r.right;
-            }
-          }
-          break;
-        }
-      }
     }
 
     if (position.y > 760) {
