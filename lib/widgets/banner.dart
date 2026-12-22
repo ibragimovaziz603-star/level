@@ -35,7 +35,10 @@ class BannerOverlay extends StatelessWidget {
               fontFamily: 'monospace',
               fontSize: 14,
               letterSpacing: 0.5,
-              shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
+              decoration: TextDecoration.none,
+              shadows: [
+                Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
+              ],
             ),
           ),
         ),

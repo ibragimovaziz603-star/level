@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../models/pixel_skin.dart';
@@ -38,6 +39,23 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     }
   }
 
+  // ===== QATTIQ JISMLAR: pol bloklari + z2 devori + z3 devori =====
+  Iterable<Rect> _solidRects() sync* {
+    for (final blk in game.blocks) {
+      if (blk.visible && !blk.falling && blk.size.x > 0) {
+        yield Rect.fromLTWH(blk.position.x, blk.position.y, blk.size.x, blk.size.y);
+      }
+    }
+    final wall = game.z2Wall;
+    if (wall != null && wall.active) {
+      yield Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
+    }
+    final z3w = game.z3Wall;
+    if (z3w != null && z3w.visible && !z3w.falling) {
+      yield Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
+    }
+  }
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -70,35 +88,23 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
       animTimer = 0;
     }
 
-    final prevX = position.x;
-    final nextX = (position.x + dir * 215 * game.speedMult * dt)
+    // ============ 1) GORIZONTAL: devorga urilganda TO'XTAYDI ============
+    var nextX = (position.x + dir * 215 * game.speedMult * dt)
         .clamp(10.0, game.maxPlayerX)
         .toDouble();
 
-    final wall = game.z2Wall;
-    if (wall != null && wall.active) {
-      final wRect = Rect.fromLTWH(wall.position.x, wall.position.y, wall.size.x, wall.size.y);
-      final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
-      if (nextRect.overlaps(wRect)) {
-        position.x = prevX;
-      } else {
-        position.x = nextX;
-      }
-    } else {
-      final z3w = game.z3Wall;
-      if (z3w != null && z3w.visible && !z3w.falling) {
-        final wRect = Rect.fromLTWH(z3w.position.x, z3w.position.y, z3w.size.x, z3w.size.y);
-        final nextRect = Rect.fromLTWH(nextX, position.y, size.x, size.y);
-        if (nextRect.overlaps(wRect)) {
-          position.x = prevX;
-        } else {
-          position.x = nextX;
+    if (dir != 0) {
+      for (final r in _solidRects()) {
+        final test = Rect.fromLTWH(nextX, position.y, size.x, size.y);
+        if (test.overlaps(r)) {
+          // devor ichiga kirmaslik uchun yopishib to'xtatamiz
+          nextX = dir > 0 ? r.left - size.x : r.right;
         }
-      } else {
-        position.x = nextX;
       }
     }
+    position.x = nextX;
 
+    // ============ 2) VERTIKAL: qattiq sirt TEPASIGA o'rnatiladi ============
     vy += 940 * dt;
     final prevBottom = position.y + size.y;
     position.y += vy * dt;
@@ -108,27 +114,56 @@ class AnimatedHero extends PositionComponent with HasGameReference<DevilPixelGam
     final rightFoot = position.x + size.x * 0.75;
     final centerFoot = position.x + size.x * 0.5;
 
-    final treeTop = vy >= 0
-        ? game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom)
-        : null;
+    bool landed = false;
 
-    final hasFloorUnder = vy >= 0 &&
-        prevBottom <= game.groundY + 14 &&
-        nextBottom >= game.groundY &&
-        (game.isGroundSolidAt(leftFoot, game.groundY) ||
-            game.isGroundSolidAt(rightFoot, game.groundY) ||
-            game.isGroundSolidAt(centerFoot, game.groundY));
+    if (vy >= 0) {
+      // Daraxt boshi + barcha blok tepalari orasidan eng yuqorisini olamiz
+      double? surfaceY =
+          game.getTreeTopSurfaceUnder(leftFoot, rightFoot, centerFoot, prevBottom, nextBottom);
 
-    if (treeTop != null) {
-      position.y = treeTop - size.y;
-      vy = 0;
-      grounded = true;
-    } else if (hasFloorUnder) {
-      position.y = game.groundY - size.y;
-      vy = 0;
-      grounded = true;
-    } else {
+      for (final blk in game.blocks) {
+        if (!blk.visible || blk.falling || blk.size.x <= 0) continue;
+        final top = blk.position.y;
+        final overlapX =
+            rightFoot >= blk.position.x && leftFoot <= blk.position.x + blk.size.x;
+        if (overlapX && prevBottom <= top + 1.0 && nextBottom >= top) {
+          surfaceY = surfaceY == null ? top : min(surfaceY, top);
+        }
+      }
+
+      if (surfaceY != null) {
+        position.y = surfaceY - size.y;
+        vy = 0;
+        grounded = true;
+        landed = true;
+      }
+    }
+
+    if (!landed) {
       grounded = false;
+
+      // Trap qayta tiklanib, o'yinchi blok ICHIDA qolsa — uni chiqaramiz
+      final pRect = Rect.fromLTWH(position.x, position.y, size.x, size.y);
+      for (final r in _solidRects()) {
+        if (pRect.overlaps(r)) {
+          if (prevBottom <= r.top + 24) {
+            // oyoq tepaga yaqin — yuqoriga ko'taramiz
+            position.y = r.top - size.y;
+            vy = 0;
+            grounded = true;
+          } else {
+            // yon devordan eng yaqin tomonga itamiz
+            final pushLeft = pRect.right - r.left;
+            final pushRight = r.right - pRect.left;
+            if (pushLeft < pushRight) {
+              position.x = r.left - size.x;
+            } else {
+              position.x = r.right;
+            }
+          }
+          break;
+        }
+      }
     }
 
     if (position.y > 760) {

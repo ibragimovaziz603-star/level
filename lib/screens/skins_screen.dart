@@ -51,6 +51,7 @@ class SkinsScreen extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                       color: Color(0xFFFACC15),
                       fontFamily: 'monospace',
+                      decoration: TextDecoration.none,
                     ),
                   ),
                 ),
@@ -68,16 +69,30 @@ class SkinsScreen extends StatelessWidget {
                 itemBuilder: (_, i) {
                   final s = kPixelSkins[i];
                   final active = s.id == skin.id;
+
+                  // Sherzot uchun oqroq fon (qora kiyim ko'rinishi uchun)
+                  final isSherzot = s.kind == 'sherzod';
+                  final bgColors = active
+                      ? [const Color(0xFFFEF08A), const Color(0xFFFACC15)]
+                      : isSherzot
+                          ? [const Color(0xFFE2E8F0), const Color(0xFFCBD5E1)]
+                          : [Colors.white, const Color(0xFFE2E8F0)];
+
                   return GestureDetector(
-                    onTap: () => onSelect(s),
+                    onTap: () {
+                      if (active) {
+                        // 2 marta bosilsa — Hub ga qaytish
+                        onHome();
+                      } else {
+                        onSelect(s);
+                      }
+                    },
                     child: Container(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: active
-                              ? [const Color(0xFFFEF08A), const Color(0xFFFACC15)]
-                              : [Colors.white, const Color(0xFFE2E8F0)],
+                          colors: bgColors,
                         ),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
@@ -85,11 +100,7 @@ class SkinsScreen extends StatelessWidget {
                           width: active ? 3 : 2,
                         ),
                         boxShadow: const [
-                          BoxShadow(
-                            color: Color(0xFF000000),
-                            offset: Offset(4, 4),
-                            blurRadius: 0,
-                          ),
+                          BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
                         ],
                       ),
                       child: Column(
@@ -102,14 +113,9 @@ class SkinsScreen extends StatelessWidget {
                           ),
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 4,
-                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
                             decoration: BoxDecoration(
-                              color: active
-                                  ? const Color(0xFFDC2626)
-                                  : const Color(0xFF1A1F35),
+                              color: active ? const Color(0xFFDC2626) : const Color(0xFF1A1F35),
                               borderRadius: const BorderRadius.only(
                                 bottomLeft: Radius.circular(10),
                                 bottomRight: Radius.circular(10),
@@ -125,6 +131,7 @@ class SkinsScreen extends StatelessWidget {
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
                                 fontFamily: 'monospace',
+                                decoration: TextDecoration.none,
                               ),
                             ),
                           ),

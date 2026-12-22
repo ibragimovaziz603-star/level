@@ -55,7 +55,10 @@ class ZonesScreen extends StatelessWidget {
                     letterSpacing: 2,
                     color: Color(0xFFFACC15),
                     fontFamily: 'monospace',
-                    shadows: [Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0)],
+                    decoration: TextDecoration.none,
+                    shadows: [
+                      Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 100),
@@ -65,7 +68,7 @@ class ZonesScreen extends StatelessWidget {
             Expanded(
               child: ListView.separated(
                 itemCount: 5,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (_, i) {
                   final z = i + 1;
                   final unlocked = z <= unlockedZones;
@@ -138,6 +141,7 @@ class ZonesScreen extends StatelessWidget {
                                           fontSize: 18,
                                           color: unlocked ? Colors.white : Colors.white.withAlpha(100),
                                           letterSpacing: 1.2,
+                                          decoration: TextDecoration.none,
                                           shadows: unlocked
                                               ? const [Shadow(color: Color(0x88000000), offset: Offset(2, 2), blurRadius: 0)]
                                               : null,
@@ -159,6 +163,7 @@ class ZonesScreen extends StatelessWidget {
                                             fontWeight: FontWeight.w900,
                                             fontFamily: 'monospace',
                                             fontSize: 10,
+                                            decoration: TextDecoration.none,
                                           ),
                                         ),
                                       ),
@@ -171,6 +176,7 @@ class ZonesScreen extends StatelessWidget {
                                       fontSize: 12.5,
                                       color: unlocked ? const Color(0xFFE2E8F0) : Colors.white.withAlpha(80),
                                       fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.none,
                                     ),
                                   ),
                                 ],
@@ -204,6 +210,7 @@ class ZonesScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w900,
                                         fontSize: 13,
                                         fontFamily: 'monospace',
+                                        decoration: TextDecoration.none,
                                       ),
                                     ),
                                   ],

@@ -48,6 +48,7 @@ Widget pixelButton({
                 fontSize: compact ? 13 : 16,
                 letterSpacing: compact ? 1.0 : 1.5,
                 fontFamily: 'monospace',
+                decoration: TextDecoration.none,   // ← QO'SHILDI
               ),
             ),
           ],

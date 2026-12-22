@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flame/game.dart';
 import '../game/devil_game.dart';
+import '../models/shop_state.dart';
 import '../widgets/pixel_button.dart';
 import '../widgets/move_button.dart';
 import '../widgets/jump_button.dart';
@@ -15,6 +16,8 @@ class PlayScreen extends StatelessWidget {
   final VoidCallback? onNext;
   final VoidCallback onRetry;
   final VoidCallback onMenu;
+  final VoidCallback onShop;
+  final ShopState shop;
 
   const PlayScreen({
     super.key,
@@ -27,10 +30,15 @@ class PlayScreen extends StatelessWidget {
     required this.onNext,
     required this.onRetry,
     required this.onMenu,
+    required this.onShop,
+    required this.shop,
   });
 
   @override
   Widget build(BuildContext context) {
+    final freezeCount = shop.countOf('freeze');
+    final reverseCount = shop.countOf('reverse');
+
     return Stack(
       children: [
         GameWidget(key: ValueKey('zone_${zone}_$gameSessionId'), game: game),
@@ -60,16 +68,89 @@ class PlayScreen extends StatelessWidget {
           right: 12,
           child: Row(
             children: [
+              if (freezeCount > 0) ...[
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    pixelButton(
+                      label: 'QOTIRISH',
+                      color: const Color(0xFF3B82F6),
+                      onTap: () {
+                        if (shop.useAbility('freeze')) {
+                          game.freeze2s();
+                        }
+                      },
+                    ),
+                    Positioned(
+                      top: -6,
+                      right: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFACC15),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.black, width: 2),
+                        ),
+                        child: Text(
+                          'x$freezeCount',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            color: Color(0xFF1A1F35),
+                            fontFamily: 'monospace',
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (reverseCount > 0) ...[
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    pixelButton(
+                      label: 'TESKARI',
+                      color: const Color(0xFF7C3AED),
+                      onTap: () {
+                        if (shop.useAbility('reverse')) {
+                          game.reverse4s();
+                        }
+                      },
+                    ),
+                    Positioned(
+                      top: -6,
+                      right: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFACC15),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.black, width: 2),
+                        ),
+                        child: Text(
+                          'x$reverseCount',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 11,
+                            color: Color(0xFF1A1F35),
+                            fontFamily: 'monospace',
+                            decoration: TextDecoration.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 8),
+              ],
               pixelButton(
-                label: 'QOTIRISH',
-                color: const Color(0xFF3B82F6),
-                onTap: () => game.freeze2s(),
-              ),
-              const SizedBox(width: 8),
-              pixelButton(
-                label: 'TESKARI',
-                color: const Color(0xFF7C3AED),
-                onTap: () => game.reverse4s(),
+                label: 'SHOP',
+                icon: Icons.store,
+                color: const Color(0xFFF59E0B),
+                onTap: onShop,
               ),
             ],
           ),
@@ -124,6 +205,7 @@ class PlayScreen extends StatelessWidget {
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
                       fontFamily: 'monospace',
+                      decoration: TextDecoration.none,
                     ),
                   ),
                   const SizedBox(height: 16),

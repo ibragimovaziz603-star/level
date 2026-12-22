@@ -9,6 +9,7 @@ class HubScreen extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onSkins;
   final VoidCallback onPlay;
+  final VoidCallback onShop;
 
   const HubScreen({
     super.key,
@@ -16,6 +17,7 @@ class HubScreen extends StatelessWidget {
     required this.onBack,
     required this.onSkins,
     required this.onPlay,
+    required this.onShop,
   });
 
   @override
@@ -52,12 +54,9 @@ class HubScreen extends StatelessWidget {
                         letterSpacing: 2,
                         color: Color(0xFFFACC15),
                         fontFamily: 'monospace',
+                        decoration: TextDecoration.none,
                         shadows: [
-                          Shadow(
-                            color: Color(0xFF000000),
-                            offset: Offset(2, 2),
-                            blurRadius: 0,
-                          ),
+                          Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
                         ],
                       ),
                     ),
@@ -87,11 +86,7 @@ class HubScreen extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(color: Colors.black, width: 3),
                                     boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0xFF000000),
-                                        offset: Offset(8, 8),
-                                        blurRadius: 0,
-                                      ),
+                                      BoxShadow(color: Color(0xFF000000), offset: Offset(8, 8), blurRadius: 0),
                                     ],
                                   ),
                                   child: SkinPreview(skin: skin),
@@ -100,17 +95,11 @@ class HubScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 6,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1A1F35),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: const Color(0xFFFACC15),
-                                  width: 2,
-                                ),
+                                border: Border.all(color: const Color(0xFFFACC15), width: 2),
                               ),
                               child: Text(
                                 skin.name,
@@ -120,12 +109,9 @@ class HubScreen extends StatelessWidget {
                                   color: Color(0xFFFACC15),
                                   fontFamily: 'monospace',
                                   letterSpacing: 1.2,
+                                  decoration: TextDecoration.none,
                                   shadows: [
-                                    Shadow(
-                                      color: Color(0xFF000000),
-                                      offset: Offset(2, 2),
-                                      blurRadius: 0,
-                                    ),
+                                    Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
                                   ],
                                 ),
                               ),
@@ -150,6 +136,13 @@ class HubScreen extends StatelessWidget {
                               icon: Icons.play_arrow,
                               color: const Color(0xFFDC2626),
                               onTap: onPlay,
+                            ),
+                            const SizedBox(height: 18),
+                            pixelButton(
+                              label: 'SHOP',
+                              icon: Icons.store,
+                              color: const Color(0xFFF59E0B),
+                              onTap: onShop,
                             ),
                           ],
                         ),

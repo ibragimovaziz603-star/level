@@ -1,14 +1,17 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/pixel_skin.dart';
+import '../models/shop_state.dart';
 import '../game/devil_game.dart';
 import '../screens/hub_screen.dart';
 import '../screens/skins_screen.dart';
 import '../screens/zones_screen.dart';
 import '../screens/play_screen.dart';
+import '../screens/shop_screen.dart';
 import '../widgets/banner.dart';
 import '../skins/entry_screen.dart';
-enum ScreenType { entry, hub, skins, zones, play }
+
+enum ScreenType { entry, hub, skins, zones, play, shop }
 
 class AppRouter extends StatefulWidget {
   const AppRouter({super.key});
@@ -26,19 +29,32 @@ class _AppRouterState extends State<AppRouter> {
   bool showWinOverlay = false;
   int unlockedZones = 1;
   late DevilPixelGame game;
+  final ShopState shop = ShopState();
 
   @override
   void initState() {
     super.initState();
     game = _createGame(1);
+    shop.addListener(_onShopChanged);
+  }
+
+  @override
+  void dispose() {
+    shop.removeListener(_onShopChanged);
+    shop.dispose();
+    super.dispose();
+  }
+
+  void _onShopChanged() {
+    if (mounted) setState(() {});
   }
 
   DevilPixelGame _createGame(int z) => DevilPixelGame(
-        skin: skin,
-        zone: z,
-        onBanner: _showBanner,
-        onZoneFinished: _onZoneFinished,
-      );
+    skin: skin,
+    zone: z,
+    onBanner: _showBanner,
+    onZoneFinished: _onZoneFinished,
+  );
 
   void _showBanner(String m) {
     if (!mounted) return;
@@ -89,8 +105,9 @@ class _AppRouterState extends State<AppRouter> {
         children: [
           if (screen == ScreenType.entry)
             EntryScreen(
-              subtitle: '8 pixel odam, nayzalar va kutilmagan sovg\'alar!',
-              onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
+              subtitle: '',
+              onOnline: () =>
+                  _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
               onSolo: () => goTo(ScreenType.hub),
             ),
           if (screen == ScreenType.hub)
@@ -99,6 +116,7 @@ class _AppRouterState extends State<AppRouter> {
               onBack: () => goTo(ScreenType.entry),
               onSkins: () => goTo(ScreenType.skins),
               onPlay: () => goTo(ScreenType.zones),
+              onShop: () => goTo(ScreenType.shop),
             ),
           if (screen == ScreenType.skins)
             SkinsScreen(
@@ -112,12 +130,15 @@ class _AppRouterState extends State<AppRouter> {
               onHome: () => goTo(ScreenType.hub),
               onStart: startZone,
             ),
+          if (screen == ScreenType.shop)
+            ShopScreen(shop: shop, onHome: () => goTo(ScreenType.hub)),
           if (screen == ScreenType.play)
             PlayScreen(
               game: game,
               zone: zone,
               gameSessionId: gameSessionId,
               showWinOverlay: showWinOverlay,
+              shop: shop,
               onZones: () {
                 game.left = false;
                 game.right = false;
@@ -139,6 +160,11 @@ class _AppRouterState extends State<AppRouter> {
               onMenu: () => setState(() {
                 showWinOverlay = false;
                 screen = ScreenType.zones;
+              }),
+              onShop: () => setState(() {
+                game.left = false;
+                game.right = false;
+                screen = ScreenType.shop;
               }),
             ),
           if (banner != null) BannerOverlay(message: banner!),
