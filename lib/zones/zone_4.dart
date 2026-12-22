@@ -1,16 +1,17 @@
 import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import '../main.dart';
+import '../game/blocks.dart';
+import '../game/entities.dart';   // ← YANGI
+import '../game/hero.dart';
+import 'zone_base.dart';
 
-/// Yerdagi kichik qizil tugma. Boshida yashirin, o'yinchi yaqinlashganda
-/// yerdan ko'tariladi, ustiga bosilganda pastga cho'kadi.
 class FloorButton extends PositionComponent {
   final int index;
   bool revealed = false;
   bool pressed = false;
-  double reveal = 0; // 0 = yashirin, 1 = to'liq chiqqan
-  double press = 0; // 0 = bosilmagan, 1 = to'liq bosilgan
+  double reveal = 0;
+  double press = 0;
 
   FloorButton({
     required this.index,
@@ -52,7 +53,6 @@ class FloorButton extends PositionComponent {
     final capX = (size.x - capW) / 2;
     final capY = size.y - baseH - capH;
 
-    // Qora asos
     canvas.drawRect(
       Rect.fromLTWH(0, size.y - baseH, size.x, baseH),
       Paint()..color = const Color(0xFF09090B),
@@ -62,7 +62,6 @@ class FloorButton extends PositionComponent {
       Paint()..color = const Color(0xFF27272A),
     );
 
-    // Qizil tugma
     canvas.drawRect(
       Rect.fromLTWH(capX - 1, capY - 1, capW + 2, capH + 1),
       Paint()..color = const Color(0xFF000000),
@@ -80,13 +79,11 @@ class FloorButton extends PositionComponent {
   }
 }
 
-/// Yerdan chiqadigan o'tkir tishlar (boshida yashirin).
 class SpikeStrip extends PositionComponent {
-  // Kichikroq, pixel-art ko'rinishidagi tikanlar.
   static const double spikeW = 12.0;
   static const double spikeH = 16.0;
   final int count;
-  double rise = 0; // 0 = yashirin, 1 = to'liq chiqqan
+  double rise = 0;
   bool triggered = false;
 
   SpikeStrip({required double x, required double groundY, required this.count})
@@ -121,8 +118,6 @@ class SpikeStrip extends PositionComponent {
       ..color = const Color(0xFFB8B8C0)
       ..isAntiAlias = false;
 
-    // Har bir tikan 2px qadamli to'rtburchaklardan chiziladi:
-    // shu sababli uchburchak silliq emas, piksel ko'rinishida bo'ladi.
     for (int i = 0; i < count; i++) {
       final x0 = i * spikeW;
       for (int row = 0; row < visibleH; row += 2) {
@@ -134,7 +129,6 @@ class SpikeStrip extends PositionComponent {
         final h = min(2.0, visibleH - row);
         canvas.drawRect(Rect.fromLTWH(left, y, bandW, h), fill);
 
-        // Chap chetidagi och piksel kontur.
         if (bandW >= 4) {
           canvas.drawRect(
             Rect.fromLTWH(left, y, 2, h),
@@ -146,64 +140,42 @@ class SpikeStrip extends PositionComponent {
   }
 }
 
-/// ZONA 4 — QORA UY
-///
-/// 1-tugma: boshqaruv teskari bo'ladi, orqaga yurganda 1-chuqur tushadi.
-/// 2-tugma: boshqaruv normal bo'ladi, o'yinchi tepaga sakraydi va pastga
-///          tushishga oz qolganda tugma tagidagi yer tushib ketadi.
-/// 3-tugma: xuddi shunday (tepaga sakraydi, qaytib tushishda yer tushadi).
-/// Birinchi eshikka yaqinlashganda yagona eshik ikkinchi joyga ko'chadi;
-/// undan keyin kichik pixel-art tikanlar va oxirgi chuqur bor.
-class Zone4Controller {
-  final DevilPixelGame game;
-  Zone4Controller(this.game);
+class Zone4Controller extends ZoneBase {
+  Zone4Controller(super.game);
 
-  // Tugmalar joylashuvi (x markazi) — oralig'i kattalashtirildi
   static const double _b1 = 248.0;
   static const double _b2 = 440.0;
   static const double _b3 = 700.0;
   static const List<double> buttonXs = [_b1, _b2, _b3];
 
-  // 1-chuqur (1-tugmaning chap tomonida)
   static const double _pitAx = 166.0;
   static const double _pitAw = 56.0;
 
-  // 2-tugma tagidagi chuqur
   static const double _pitCw = 110.0;
   static const double _pitCx = _b2 - _pitCw / 2;
 
-  // 3-tugma tagidagi chuqur
   static const double _pitBw = 110.0;
   static const double _pitBx = _b3 - _pitBw / 2;
 
-  // Pastga tushayotganda yerga shu masofa qolganda yer tushadi
   static const double _dropHeight = 90.0;
-  // Chuqurning chetidan shuncha masofagacha bo'lsa ham hisoblanadi
   static const double _dropMargin = 70.0;
 
-  // Tugma yaqinlashganda chiqadigan masofa va bosilgan hisoblanadigan masofa
   static const double revealDistance = 60.0;
   static const double pressDistance = 12.0;
 
-  // Sakrash kuchi (manfiy = tepaga)
   static const double _launch2 = -540.0;
   static const double _launch3 = -600.0;
 
-  // Eshik x (chap chekka)
   static const double doorX = 1432.0;
 
-  // Bitta eshik: avval birinchi joyda turadi, yaqinlashganda
-  // ikkinchi joyga ko'chadi.
   static const double _firstDoorX = 900.0;
   static const double _firstDoorTrigger = 130.0;
   bool _doorMoved = false;
 
-  // Yerdan chiqadigan tishlar
   static const double _spikeX = 1090.0;
   static const int _spikeCount = 4;
   static const double _spikeTriggerX = 1010.0;
 
-  // Eshik oldidagi chuqur
   static const double _pitDw = 90.0;
   static const double _pitDx = doorX - 170.0;
   static const double _pitDTrigger = 25.0;
@@ -224,11 +196,11 @@ class Zone4Controller {
   bool _pitBArmed = false;
   bool _pitBDropped = false;
 
+  @override
   bool get canFinish => true;
 
+  @override
   void load() {
-    // 4-zona foni: 2-rasmdagidek oltin-sariq rang.
-    // Katta fon maydoni kamera harakatlanganda ham butun zonani qoplaydi.
     game.add(
       RectangleComponent(
         position: Vector2(0, -500),
@@ -238,7 +210,6 @@ class Zone4Controller {
       ),
     );
 
-    // Eshik o'ngga ko'chgan, shuning uchun o'yinchi chegarasini kengaytiramiz
     game.maxPlayerX = 1480.0;
 
     FloorBlock mk(double x, double w) {
@@ -255,8 +226,6 @@ class Zone4Controller {
       return b;
     }
 
-    // Qora yer bo'laklarga bo'lingan:
-    // chap | chuqur A | o'rta | chuqur C | o'rta | chuqur B | o'ng
     mk(0, _pitAx);
     _pitA = mk(_pitAx, _pitAw);
     mk(_pitAx + _pitAw, _pitCx - (_pitAx + _pitAw));
@@ -267,8 +236,6 @@ class Zone4Controller {
     _pitD = mk(_pitDx, _pitDw);
     mk(_pitDx + _pitDw, 2400 - (_pitDx + _pitDw));
 
-    // Faqat BITTA yashil eshik. Dastlab birinchi joyda ko'rinadi.
-    // O'yinchi yaqinlashganda shu eshik ikkinchi joyga ko'chadi.
     _doorMoved = false;
     game.finishDoor = FinishDoorComponent(
       position: Vector2(_firstDoorX, game.groundY - 76),
@@ -276,11 +243,9 @@ class Zone4Controller {
     );
     game.add(game.finishDoor);
 
-    // Yerdan chiqadigan tishlar
     _spikes = SpikeStrip(x: _spikeX, groundY: game.groundY, count: _spikeCount);
     game.add(_spikes);
 
-    // 3 ta yashirin tugma
     for (int i = 0; i < buttonXs.length; i++) {
       final b = FloorButton(
         index: i,
@@ -292,6 +257,7 @@ class Zone4Controller {
     }
   }
 
+  @override
   void reset() {
     for (final b in game.blocks) {
       b.restoreGeometry();
@@ -314,23 +280,21 @@ class Zone4Controller {
     _spikes.resetState();
   }
 
+  @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
     final p = game.player;
     final footX = p.position.x + p.size.x * 0.5;
 
-    // Boshqaruv teskari bo'lib turishi (TESKARI tugmasi taymeri bekor qilmasin)
     if (_reverseActive) game.reversed = true;
 
     for (final b in buttons) {
       final d = (footX - b.centerX).abs();
 
-      // Yaqinlashganda tugma chiqadi (hammasi birdaniga emas)
       if (!b.revealed && d < revealDistance) {
         b.revealed = true;
       }
 
-      // Ustiga har safar tushganda ishlaydi (bir martalik emas)
       final nowPressed = b.revealed && p.grounded && d < pressDistance;
       if (nowPressed && !b.pressed) {
         _onPressed(b.index);
@@ -338,7 +302,6 @@ class Zone4Controller {
       b.pressed = nowPressed;
     }
 
-    // 1-tugmadan keyin orqaga yura boshlasa, chuqur A tushadi
     if (_pitAArmed && !_pitADropped && footX < _b1 - 6) {
       _pitADropped = true;
       _pitA.triggerFallAnim();
@@ -347,7 +310,6 @@ class Zone4Controller {
 
     _updateTail(dt);
 
-    // 2 va 3-tugmadan otilgach, pastga tushishga oz qolganda yer tushadi
     if (_pitCArmed && !_pitCDropped && _aboutToLand(p, _pitCx, _pitCw)) {
       _pitCDropped = true;
       _pitC.triggerFallAnim();
@@ -364,16 +326,13 @@ class Zone4Controller {
     final p = game.player;
     final footX = p.position.x + p.size.x * 0.5;
 
-    // O'yinchi birinchi eshikka yaqinlashganda, o'sha bitta eshik
-    // ikkinchi eshik joyiga ko'chadi. Ikkinchi eshik nusxasi yaratilmaydi.
     if (!_doorMoved &&
         (footX - (_firstDoorX + 28)).abs() < _firstDoorTrigger) {
       _doorMoved = true;
       game.finishDoor.position = Vector2(doorX, game.groundY - 76);
-     game.onBanner?.call("Eshik boshqa joyga ko'chdi!");
+      game.onBanner?.call("Eshik boshqa joyga ko'chdi!");
     }
 
-    // Tishlar chiqadi
     if (!_spikes.triggered && footX >= _spikeTriggerX) {
       _spikes.triggered = true;
       game.onBanner?.call('Yerdan tishlar chiqdi! Sakrang!');
@@ -393,7 +352,6 @@ class Zone4Controller {
       }
     }
 
-    // Eshik oldidagi chuqur
     if (!_pitDDropped && footX >= _pitDx - _pitDTrigger && footX < _pitDx + _pitDw) {
       _pitDDropped = true;
       _pitD.triggerFallAnim();
@@ -401,7 +359,6 @@ class Zone4Controller {
     }
   }
 
-  /// O'yinchi pastga tushyapti, yerga oz qoldi va chuqur ustida turibdimi?
   bool _aboutToLand(AnimatedHero p, double pitX, double pitW) {
     if (p.vy <= 0) return false;
     final bottom = p.position.y + p.size.y;
@@ -419,15 +376,12 @@ class Zone4Controller {
   void _onPressed(int index) {
     switch (index) {
       case 0:
-        // Teskari yurish + chuqur A tayyor
         _reverseActive = true;
         game.reversed = true;
         if (!_pitADropped) _pitAArmed = true;
         game.onBanner?.call('Boshqaruv teskari! Orqaga yuryapsiz!');
         break;
       case 1:
-        // 2-tugma bosilganda boshqaruv normallashadi va o'yinchi sakraydi.
-        // Shu bilan birga 1-tugma joyidagi A chuqur avtomatik ochiladi.
         _reverseActive = false;
         game.reversed = false;
         _launch(_launch2);
@@ -437,12 +391,10 @@ class Zone4Controller {
           _pitA.triggerFallAnim();
         }
 
-        // 2-tugma ostidagi C chuqur ham avvalgi mexanizmi bo'yicha ishlaydi.
         if (!_pitCDropped) _pitCArmed = true;
         game.onBanner?.call('Tugma sizni tepaga otdi! Yer ochildi!');
         break;
       case 2:
-        // Yana tepaga sakraydi, tugma qoladi, tagidagi yer tushadi
         _launch(_launch3);
         if (!_pitBDropped) _pitBArmed = true;
         game.onBanner?.call('Yana tepaga!');

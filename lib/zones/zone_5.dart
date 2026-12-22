@@ -1,9 +1,11 @@
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import '../main.dart';
+import '../game/devil_game.dart';
+import '../game/blocks.dart';
+import '../game/entities.dart';
 import 'zone_4.dart' show FloorButton;
+import 'zone_base.dart';
 
-/// Piksel uslubidagi tikan (kichik va eniga ko'p)
 class PixelSpike extends PositionComponent {
   PixelSpike({required super.position, required super.size});
 
@@ -33,10 +35,8 @@ class PixelSpike extends PositionComponent {
   }
 }
 
-/// ZONA 5
-class Zone5Controller {
-  final DevilPixelGame game;
-  Zone5Controller(this.game);
+class Zone5Controller extends ZoneBase {
+  Zone5Controller(super.game);
 
   final List<PixelSpike> _spikes3 = [];
   final List<PixelSpike> _spikes4 = [];
@@ -48,6 +48,7 @@ class Zone5Controller {
   double _secondButtonDelay = 0;
   bool _clearButtonPending = false;
 
+  @override
   void load() {
     final gy = game.groundY;
 
@@ -78,6 +79,7 @@ class Zone5Controller {
     reset();
   }
 
+  @override
   void reset() {
     game.finishDoor.isOpen = false;
     game.finishDoor.openProgress = 0;
@@ -104,6 +106,7 @@ class Zone5Controller {
     _clearButtonPending = false;
   }
 
+  @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
 
@@ -114,11 +117,9 @@ class Zone5Controller {
     final left = p.position.x + p.size.x * 0.25;
     final right = p.position.x + p.size.x * 0.75;
 
-    // 1) User ozgina yurgach: oldida ko'p tikan (eniga) chiqadi
     if (stage == 0 && centerX >= 180) {
       stage = 1;
       _spikeCenterX = centerX + 180;
-      // Eniga 6 ta tikan (kichik)
       const xs = [-30.0, -18.0, -6.0, 6.0, 18.0, 30.0];
       for (final dx in xs) {
         final s = PixelSpike(
@@ -131,7 +132,6 @@ class Zone5Controller {
       game.onBanner?.call('Oldinda ko\'p tikan chiqdi! Sakrab o\'t!');
     }
 
-    // 2) Oldiga borishga ozgina qolganda: 2 yonidan ko'p tikan qo'shiladi
     if (stage == 1 && centerX >= _spikeCenterX - 100) {
       stage = 2;
       const xs = [-54.0, -42.0, 42.0, 54.0, -66.0, 66.0];
@@ -146,7 +146,6 @@ class Zone5Controller {
       game.onBanner?.call('Yana ko\'p tikan yonidan chiqdi!');
     }
 
-    // 3) Tikanlar chiqib bo'lgach: orqada 1-tugma (Bomba) chiqadi
     if (stage == 2) {
       stage = 3;
       final bx = centerX - 90;
@@ -157,7 +156,6 @@ class Zone5Controller {
       game.onBanner?.call('Orqada 1-tugma (Bomba) chiqdi!');
     }
 
-    // 4) 0.8s dan keyin orqada 2-tugma (Tozalash) chiqadi
     if (_clearButtonPending) {
       _secondButtonDelay -= dt;
       if (_secondButtonDelay <= 0) {
@@ -169,7 +167,6 @@ class Zone5Controller {
       }
     }
 
-    // Tugmalarni bosish tekshiruvi
     if (_bombButton != null) {
       final on = p.grounded &&
           bottom > gy - 4 &&
@@ -207,7 +204,6 @@ class Zone5Controller {
       }
     }
 
-    // Tikanga tegish tekshiruvi
     for (final s in [..._spikes3, ..._spikes4]) {
       final overX = right > s.position.x + 2 &&
           left < s.position.x + s.size.x - 2;

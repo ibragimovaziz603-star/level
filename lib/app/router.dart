@@ -1,0 +1,149 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import '../models/pixel_skin.dart';
+import '../game/devil_game.dart';
+import '../screens/hub_screen.dart';
+import '../screens/skins_screen.dart';
+import '../screens/zones_screen.dart';
+import '../screens/play_screen.dart';
+import '../widgets/banner.dart';
+import '../skins/entry_screen.dart';
+enum ScreenType { entry, hub, skins, zones, play }
+
+class AppRouter extends StatefulWidget {
+  const AppRouter({super.key});
+
+  @override
+  State<AppRouter> createState() => _AppRouterState();
+}
+
+class _AppRouterState extends State<AppRouter> {
+  ScreenType screen = ScreenType.entry;
+  PixelSkin skin = kPixelSkins.first;
+  int zone = 1;
+  int gameSessionId = 0;
+  String? banner;
+  bool showWinOverlay = false;
+  int unlockedZones = 1;
+  late DevilPixelGame game;
+
+  @override
+  void initState() {
+    super.initState();
+    game = _createGame(1);
+  }
+
+  DevilPixelGame _createGame(int z) => DevilPixelGame(
+        skin: skin,
+        zone: z,
+        onBanner: _showBanner,
+        onZoneFinished: _onZoneFinished,
+      );
+
+  void _showBanner(String m) {
+    if (!mounted) return;
+    setState(() => banner = m);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted && banner == m) setState(() => banner = null);
+    });
+  }
+
+  void _onZoneFinished() {
+    if (!mounted) return;
+    setState(() {
+      if (zone < 5) {
+        unlockedZones = max(unlockedZones, zone + 1);
+      }
+      showWinOverlay = true;
+    });
+  }
+
+  void startZone(int z) {
+    if (z > unlockedZones) {
+      _showBanner('Bu zona hali qulflangan! Avval oldingi zonani tugating.');
+      return;
+    }
+    setState(() {
+      zone = z;
+      gameSessionId++;
+      showWinOverlay = false;
+      banner = null;
+      screen = ScreenType.play;
+      game = _createGame(z);
+    });
+  }
+
+  void goTo(ScreenType s) => setState(() => screen = s);
+
+  void setSkin(PixelSkin s) {
+    setState(() {
+      skin = s;
+      game.setSkin(s);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Stack(
+        children: [
+          if (screen == ScreenType.entry)
+            EntryScreen(
+              subtitle: '8 pixel odam, nayzalar va kutilmagan sovg\'alar!',
+              onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
+              onSolo: () => goTo(ScreenType.hub),
+            ),
+          if (screen == ScreenType.hub)
+            HubScreen(
+              skin: skin,
+              onBack: () => goTo(ScreenType.entry),
+              onSkins: () => goTo(ScreenType.skins),
+              onPlay: () => goTo(ScreenType.zones),
+            ),
+          if (screen == ScreenType.skins)
+            SkinsScreen(
+              skin: skin,
+              onHome: () => goTo(ScreenType.hub),
+              onSelect: setSkin,
+            ),
+          if (screen == ScreenType.zones)
+            ZonesScreen(
+              unlockedZones: unlockedZones,
+              onHome: () => goTo(ScreenType.hub),
+              onStart: startZone,
+            ),
+          if (screen == ScreenType.play)
+            PlayScreen(
+              game: game,
+              zone: zone,
+              gameSessionId: gameSessionId,
+              showWinOverlay: showWinOverlay,
+              onZones: () {
+                game.left = false;
+                game.right = false;
+                setState(() {
+                  showWinOverlay = false;
+                  screen = ScreenType.zones;
+                });
+              },
+              onHome: () {
+                game.left = false;
+                game.right = false;
+                setState(() {
+                  showWinOverlay = false;
+                  screen = ScreenType.hub;
+                });
+              },
+              onNext: zone < 5 ? () => startZone(zone + 1) : null,
+              onRetry: () => startZone(zone),
+              onMenu: () => setState(() {
+                showWinOverlay = false;
+                screen = ScreenType.zones;
+              }),
+            ),
+          if (banner != null) BannerOverlay(message: banner!),
+        ],
+      ),
+    );
+  }
+}

@@ -1,15 +1,17 @@
 import 'package:flame/components.dart';
-import '../main.dart';
+import '../game/devil_game.dart';
+import '../game/blocks.dart';
+import '../game/entities.dart';
+import 'zone_base.dart';
 
-class Zone1Controller {
-  final DevilPixelGame game;
+class Zone1Controller extends ZoneBase {
+  Zone1Controller(super.game);
 
   bool _secondTrapActive = false;
   bool _secondTrapCompleted = false;
   double _secondTrapTimer = 0;
 
-  Zone1Controller(this.game);
-
+  @override
   void load() {
     const defs = [
       (0.0, 240.0),
@@ -37,6 +39,7 @@ class Zone1Controller {
     game.add(game.finishDoor);
   }
 
+  @override
   void reset() {
     _secondTrapActive = false;
     _secondTrapCompleted = false;
@@ -48,6 +51,7 @@ class Zone1Controller {
     }
   }
 
+  @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
 

@@ -1,16 +1,19 @@
 import 'package:flame/components.dart';
-import '../main.dart';
+import '../game/devil_game.dart';
+import '../game/blocks.dart';
+import '../game/entities.dart';
+import 'zone_base.dart';
 
-class Zone2Controller {
-  final DevilPixelGame game;
+class Zone2Controller extends ZoneBase {
+  Zone2Controller(super.game);
 
   int stage = 0;
   double _recoverTimer = 0;
 
-  Zone2Controller(this.game);
-
+  @override
   bool get canFinish => stage >= 6;
 
+  @override
   void load() {
     const defs = [
       (0.0, 72.0),
@@ -66,6 +69,7 @@ class Zone2Controller {
     }
   }
 
+  @override
   void reset() {
     stage = 0;
     _recoverTimer = 0;
@@ -79,6 +83,7 @@ class Zone2Controller {
     game.z2Wall?.timer = 0;
   }
 
+  @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
 

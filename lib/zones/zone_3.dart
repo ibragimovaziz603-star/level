@@ -1,33 +1,30 @@
 import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import '../main.dart';
+import '../game/devil_game.dart';
+import '../game/blocks.dart';
+import '../game/entities.dart';
+import 'zone_base.dart';
 
-/// ZONA 3 — 1-ZONA USLUBIDA + QORA ASOSLI QIZIL BOBA + YER TUSHISHI + DEVOR + ESHIK + KINOPKA
-class Zone3Controller {
-  final DevilPixelGame game;
-  Zone3Controller(this.game);
+class Zone3Controller extends ZoneBase {
+  Zone3Controller(super.game);
 
   static const double _doorX = 1120;
   static const double _doorRestY = 445 - 76;
   static const double _doorTopY = 45;
 
-  // Boba (4 burchakli, qora asos + qizil tugma — yerga sal botgan)
   static const double _btnX = 300;
   static const double _btnY = 445;
   static const double _btnW = 26;
   static const double _btnH = 18;
 
-  // Yer tushishi
   static const double _pitStartX = 560;
   static const double _pitW = 90;
 
-  // Devor
   static const double _wallX = _pitStartX + _pitW;
   static const double _wallW = 50;
   static const double _wallH = 140;
 
-  // Kinopka (yerga sal kirib turadi, kichikroq)
   static const double _kinopkaX = 110;
   static const double _kinopkaW = 38;
   static const double _kinopkaH = 22;
@@ -55,8 +52,10 @@ class Zone3Controller {
   int deaths = 0;
   String _cause = '';
 
+  @override
   bool get canFinish => _doorLowered && _doorY >= _doorRestY - 5;
 
+  @override
   void load() {
     FloorBlock mk(double x, double w, {double height = 700}) {
       final b = FloorBlock(
@@ -80,7 +79,6 @@ class Zone3Controller {
     _wall.visible = false;
     game.z3Wall = _wall;
 
-    // Boba yerga sal botgan: pastki qismi yer ostida (groundY - _btnH * 0.75)
     _btn = ButtonComponent(
       position: Vector2(_btnX - _btnW / 2, _btnY - _btnH * 0.75),
       size: Vector2(_btnW, _btnH),
@@ -88,7 +86,6 @@ class Zone3Controller {
     _btn.visible = false;
     game.add(_btn);
 
-    // Kinopka ham yerga sal botgan
     _kinopka = KinopkaComponent(
       position: Vector2(_kinopkaX, game.groundY - _kinopkaH * 0.6),
       width: _kinopkaW,
@@ -105,6 +102,7 @@ class Zone3Controller {
     _doorY = _doorRestY;
   }
 
+  @override
   void reset() {
     deaths++;
     for (final b in game.blocks) {
@@ -155,6 +153,7 @@ class Zone3Controller {
     game.respawnPlayer();
   }
 
+  @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
 
@@ -181,7 +180,6 @@ class Zone3Controller {
       game.onBanner?.call('Yerdan tugmacha chiqdi!');
     }
 
-    // Boba bilan to'qnashuv (faqat ko'rinadigan ustki qismi)
     if (_btnActive && !_exploded) {
       final btnRect = Rect.fromLTWH(
         _btnX - _btnW / 2,
@@ -307,7 +305,6 @@ class Zone3Controller {
   }
 }
 
-/// Yerga sal botib turgan 4 burchakli tugmacha (boba) — qora asos + qizil tugma.
 class ButtonComponent extends PositionComponent {
   bool visible = true;
   double _explodeT = -1;
@@ -369,25 +366,18 @@ class ButtonComponent extends PositionComponent {
       final w = size.x;
       final h = size.y;
 
-      // 1) Qora asos (kengroq, pastki qism — yerga botgan)
       canvas.drawRect(
         Rect.fromLTWH(0, h * 0.55, w, h * 0.45),
         Paint()..color = const Color(0xFF09090B),
       );
-
-      // 2) Qora ustun (tugma asosi, torroq)
       canvas.drawRect(
         Rect.fromLTWH(w * 0.18, h * 0.15, w * 0.64, h * 0.55),
         Paint()..color = const Color(0xFF09090B),
       );
-
-      // 3) Qizil tugma (ustki qism)
       canvas.drawRect(
         Rect.fromLTWH(w * 0.25, h * 0.22, w * 0.50, h * 0.22),
         Paint()..color = const Color(0xFFDC2626),
       );
-
-      // 4) Qizil tugma yorqin ustki qismi
       canvas.drawRect(
         Rect.fromLTWH(w * 0.28, h * 0.25, w * 0.44, h * 0.08),
         Paint()..color = const Color(0xFFEF4444),
@@ -419,7 +409,6 @@ class ButtonComponent extends PositionComponent {
   }
 }
 
-/// Kichik, chiroyli qizil kinopka — yerga sal kirib turadi.
 class KinopkaComponent extends PositionComponent {
   final double width;
   bool visible = false;
@@ -436,49 +425,34 @@ class KinopkaComponent extends PositionComponent {
     final h = size.y;
     final cx = w * 0.5;
 
-    // 1) Kulrang metall asos (pastki oval)
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.72), width: w * 0.96, height: h * 0.36),
       Paint()..color = const Color(0xFF4B5563),
     );
-
-    // 2) Metall asos yorqin ustki qirrasi
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.64), width: w * 0.88, height: h * 0.24),
       Paint()..color = const Color(0xFF9CA3AF),
     );
-
-    // 3) Metall asos ichki soya
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.76), width: w * 0.68, height: h * 0.16),
       Paint()..color = const Color(0xFF374151),
     );
-
-    // 4) Qizil tugma pastki soya
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.56), width: w * 0.72, height: h * 0.24),
       Paint()..color = const Color(0xFF7F1D1D),
     );
-
-    // 5) Qizil tugma tanasi
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.44), width: w * 0.76, height: h * 0.32),
       Paint()..color = const Color(0xFFDC2626),
     );
-
-    // 6) Qizil tugma yorqin ustki qismi
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx, h * 0.32), width: w * 0.64, height: h * 0.20),
       Paint()..color = const Color(0xFFEF4444),
     );
-
-    // 7) Kichkina yorqin refleks
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx - w * 0.10, h * 0.28), width: w * 0.28, height: h * 0.08),
       Paint()..color = const Color(0xFFFFA0A0),
     );
-
-    // 8) Kichik yorqin nuqta
     canvas.drawOval(
       Rect.fromCenter(center: Offset(cx + w * 0.08, h * 0.26), width: w * 0.10, height: h * 0.05),
       Paint()..color = const Color(0xFFFFD1D1),
