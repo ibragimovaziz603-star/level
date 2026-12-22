@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import '../game/devil_game.dart';
 import '../game/blocks.dart';
 import '../game/entities.dart';
+import 'zone_4.dart' show FloorButton;
 import 'zone_base.dart';
 
 class Zone3Controller extends ZoneBase {
   Zone3Controller(super.game);
+
+  static const Color _bgColor = Color(0xFFF2AC00);
 
   static const double _doorX = 1120;
   static const double _doorRestY = 445 - 76;
@@ -26,15 +29,15 @@ class Zone3Controller extends ZoneBase {
   static const double _wallH = 140;
 
   static const double _kinopkaX = 110;
-  static const double _kinopkaW = 38;
-  static const double _kinopkaH = 22;
+  static const double _kinopkaW = 26;
+  static const double _kinopkaH = 10;
 
   late FloorBlock _floorLeft;
   late FloorBlock _pitFloor;
   late FloorBlock _floorRight;
   late FloorBlock _wall;
   late ButtonComponent _btn;
-  late KinopkaComponent _kinopka;
+  FloorButton? _kinopka;
   double _doorY = _doorRestY;
 
   bool _btnActive = false;
@@ -57,6 +60,13 @@ class Zone3Controller extends ZoneBase {
 
   @override
   void load() {
+    game.add(RectangleComponent(
+      position: Vector2(0, -500),
+      size: Vector2(2400, 2000),
+      paint: Paint()..color = _bgColor,
+      priority: -1000,
+    ));
+
     FloorBlock mk(double x, double w, {double height = 700}) {
       final b = FloorBlock(
         baseX: x,
@@ -85,14 +95,6 @@ class Zone3Controller extends ZoneBase {
     );
     _btn.visible = false;
     game.add(_btn);
-
-    _kinopka = KinopkaComponent(
-      position: Vector2(_kinopkaX, game.groundY - _kinopkaH * 0.6),
-      width: _kinopkaW,
-    );
-    _kinopka.visible = false;
-    _kinopka.collected = false;
-    game.add(_kinopka);
 
     game.finishDoor = FinishDoorComponent(
       position: Vector2(_doorX, _doorRestY),
@@ -126,8 +128,9 @@ class Zone3Controller extends ZoneBase {
     _doorRaised = false;
     _doorLowered = false;
     _doorY = _doorRestY;
-    _kinopka.visible = false;
-    _kinopka.collected = false;
+
+    _kinopka?.removeFromParent();
+    _kinopka = null;
 
     game.finishDoor.position = Vector2(_doorX, _doorY);
     game.finishDoor.isOpen = false;
@@ -151,6 +154,18 @@ class Zone3Controller extends ZoneBase {
   void _die(String cause) {
     _cause = cause;
     game.respawnPlayer();
+  }
+
+  void _showKinopka() {
+    if (_kinopka != null) return;
+    _kinopka = FloorButton(
+      index: 99,
+      centerX: _kinopkaX + _kinopkaW / 2,
+      groundY: game.groundY,
+    );
+    _kinopka!.revealed = true;
+    _kinopka!.reveal = 1.0;
+    game.add(_kinopka!);
   }
 
   @override
@@ -263,7 +278,7 @@ class Zone3Controller extends ZoneBase {
 
     if (!_doorRaised && !_doorLowered && cx >= _doorX - 150) {
       _doorRaised = true;
-      _kinopka.visible = true;
+      _showKinopka();
       game.onBanner?.call('Eshik tepaga ko\'tarildi! Tug\'ilgan joyga qaytib kinopkani bosing!');
     }
 
@@ -272,12 +287,12 @@ class Zone3Controller extends ZoneBase {
       game.finishDoor.position = Vector2(_doorX, _doorY);
     }
 
-    if (_doorRaised && !_doorLowered && _kinopka.visible && !_kinopka.collected) {
+    if (_doorRaised && !_doorLowered && _kinopka != null && !_kinopka!.pressed) {
       final kinRect = Rect.fromLTWH(
         _kinopkaX,
-        game.groundY - _kinopkaH * 0.6,
+        game.groundY - _kinopkaH,
         _kinopkaW,
-        _kinopkaH * 0.6,
+        _kinopkaH,
       );
       final pRect = Rect.fromLTWH(
         pl.position.x + 4,
@@ -287,8 +302,7 @@ class Zone3Controller extends ZoneBase {
       );
       if (pl.grounded && pRect.overlaps(kinRect)) {
         _doorLowered = true;
-        _kinopka.collected = true;
-        _kinopka.visible = false;
+        _kinopka!.pressed = true;
         game.onBanner?.call('Kinopka bosildi! Eshik pastga tushdi!');
       }
     }
@@ -406,57 +420,6 @@ class ButtonComponent extends PositionComponent {
       )..layout();
       tp.paint(canvas, Offset(size.x / 2 - tp.width / 2, -tp.height - 6));
     }
-  }
-}
-
-class KinopkaComponent extends PositionComponent {
-  final double width;
-  bool visible = false;
-  bool collected = false;
-
-  KinopkaComponent({required Vector2 position, required this.width})
-      : super(position: position, size: Vector2(width, 22));
-
-  @override
-  void render(Canvas canvas) {
-    if (!visible || collected) return;
-
-    final w = size.x;
-    final h = size.y;
-    final cx = w * 0.5;
-
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.72), width: w * 0.96, height: h * 0.36),
-      Paint()..color = const Color(0xFF4B5563),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.64), width: w * 0.88, height: h * 0.24),
-      Paint()..color = const Color(0xFF9CA3AF),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.76), width: w * 0.68, height: h * 0.16),
-      Paint()..color = const Color(0xFF374151),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.56), width: w * 0.72, height: h * 0.24),
-      Paint()..color = const Color(0xFF7F1D1D),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.44), width: w * 0.76, height: h * 0.32),
-      Paint()..color = const Color(0xFFDC2626),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx, h * 0.32), width: w * 0.64, height: h * 0.20),
-      Paint()..color = const Color(0xFFEF4444),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx - w * 0.10, h * 0.28), width: w * 0.28, height: h * 0.08),
-      Paint()..color = const Color(0xFFFFA0A0),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(cx + w * 0.08, h * 0.26), width: w * 0.10, height: h * 0.05),
-      Paint()..color = const Color(0xFFFFD1D1),
-    );
   }
 }
 

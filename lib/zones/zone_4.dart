@@ -2,7 +2,7 @@ import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../game/blocks.dart';
-import '../game/entities.dart';   // ← YANGI
+import '../game/entities.dart';
 import '../game/hero.dart';
 import 'zone_base.dart';
 
@@ -12,6 +12,13 @@ class FloorButton extends PositionComponent {
   bool pressed = false;
   double reveal = 0;
   double press = 0;
+
+  // Yer bilan birga tushish uchun
+  bool falling = false;
+  double fallVy = 0;
+  double alpha = 1.0;
+  double _startY = 0;
+  bool _hasStarted = false;
 
   FloorButton({
     required this.index,
@@ -29,11 +36,35 @@ class FloorButton extends PositionComponent {
     pressed = false;
     reveal = 0;
     press = 0;
+    falling = false;
+    fallVy = 0;
+    alpha = 1.0;
+    if (_hasStarted) {
+      position.y = _startY;
+    }
+  }
+
+  void triggerFall() {
+    if (falling) return;
+    falling = true;
+    fallVy = 30;
   }
 
   @override
   void update(double dt) {
     super.update(dt);
+    if (!_hasStarted) {
+      _startY = position.y;
+      _hasStarted = true;
+    }
+
+    if (falling) {
+      fallVy += 720 * dt;
+      position.y += fallVy * dt;
+      alpha = (alpha - dt * 1.5).clamp(0.0, 1.0);
+      return;
+    }
+
     if (revealed) reveal = min(1.0, reveal + dt * 9);
     if (pressed) {
       press = min(1.0, press + dt * 12);
@@ -45,35 +76,36 @@ class FloorButton extends PositionComponent {
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    if (reveal <= 0) return;
+    if (reveal <= 0 || alpha <= 0) return;
 
     final baseH = 4.0 * reveal;
     final capH = 6.0 * reveal * (1.0 - 0.65 * press);
     final capW = 18.0;
     final capX = (size.x - capW) / 2;
     final capY = size.y - baseH - capH;
+    final a = alpha.clamp(0.0, 1.0);
 
     canvas.drawRect(
       Rect.fromLTWH(0, size.y - baseH, size.x, baseH),
-      Paint()..color = const Color(0xFF09090B),
+      Paint()..color = const Color(0xFF09090B).withAlpha((a * 255).round()),
     );
     canvas.drawRect(
       Rect.fromLTWH(1, size.y - baseH, size.x - 2, baseH * 0.5),
-      Paint()..color = const Color(0xFF27272A),
+      Paint()..color = const Color(0xFF27272A).withAlpha((a * 255).round()),
     );
 
     canvas.drawRect(
       Rect.fromLTWH(capX - 1, capY - 1, capW + 2, capH + 1),
-      Paint()..color = const Color(0xFF000000),
+      Paint()..color = const Color(0xFF000000).withAlpha((a * 255).round()),
     );
     canvas.drawRect(
       Rect.fromLTWH(capX, capY, capW, capH),
-      Paint()..color = const Color(0xFFDC2626),
+      Paint()..color = const Color(0xFFDC2626).withAlpha((a * 255).round()),
     );
     if (capH > 2) {
       canvas.drawRect(
         Rect.fromLTWH(capX + 1, capY, capW - 2, 1.5),
-        Paint()..color = const Color(0xFFF87171),
+        Paint()..color = const Color(0xFFF87171).withAlpha((a * 255).round()),
       );
     }
   }
@@ -169,7 +201,8 @@ class Zone4Controller extends ZoneBase {
   static const double doorX = 1432.0;
 
   static const double _firstDoorX = 900.0;
-  static const double _firstDoorTrigger = 130.0;
+  // 1) Eshikni sal kechroq qochirish uchun masofani kattaroq qildik (130 -> 80)
+  static const double _firstDoorTrigger = 80.0;
   bool _doorMoved = false;
 
   static const double _spikeX = 1090.0;
@@ -179,6 +212,9 @@ class Zone4Controller extends ZoneBase {
   static const double _pitDw = 90.0;
   static const double _pitDx = doorX - 170.0;
   static const double _pitDTrigger = 25.0;
+
+  // 3) Yer balandligini sal kattartirish (700 -> 760)
+  static const double _floorHeight = 760.0;
 
   final List<FloorButton> buttons = [];
   late FloorBlock _pitA;
@@ -217,7 +253,7 @@ class Zone4Controller extends ZoneBase {
         baseX: x,
         baseY: game.groundY,
         baseWidth: w,
-        height: 700,
+        height: _floorHeight,
         showSteps: false,
         theme: FloorTheme.darkBrown,
       );
@@ -280,6 +316,13 @@ class Zone4Controller extends ZoneBase {
     _spikes.resetState();
   }
 
+  // 2) Yer tushganda tegishli tugmani ham tushirish yordamchisi
+  void _dropButtonForPit(int buttonIndex) {
+    if (buttonIndex >= 0 && buttonIndex < buttons.length) {
+      buttons[buttonIndex].triggerFall();
+    }
+  }
+
   @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
@@ -295,7 +338,8 @@ class Zone4Controller extends ZoneBase {
         b.revealed = true;
       }
 
-      final nowPressed = b.revealed && p.grounded && d < pressDistance;
+      final nowPressed =
+          b.revealed && !b.falling && p.grounded && d < pressDistance;
       if (nowPressed && !b.pressed) {
         _onPressed(b.index);
       }
@@ -305,6 +349,7 @@ class Zone4Controller extends ZoneBase {
     if (_pitAArmed && !_pitADropped && footX < _b1 - 6) {
       _pitADropped = true;
       _pitA.triggerFallAnim();
+      _dropButtonForPit(0); // 1-tugma ham tushadi
       game.onBanner?.call('Yer tushdi! Sakrang!');
     }
 
@@ -313,11 +358,13 @@ class Zone4Controller extends ZoneBase {
     if (_pitCArmed && !_pitCDropped && _aboutToLand(p, _pitCx, _pitCw)) {
       _pitCDropped = true;
       _pitC.triggerFallAnim();
+      _dropButtonForPit(1); // 2-tugma ham tushadi
       game.onBanner?.call('Yer tushdi!');
     }
     if (_pitBArmed && !_pitBDropped && _aboutToLand(p, _pitBx, _pitBw)) {
       _pitBDropped = true;
       _pitB.triggerFallAnim();
+      _dropButtonForPit(2); // 3-tugma ham tushadi
       game.onBanner?.call('Tagidagi yer tushdi!');
     }
   }
@@ -338,7 +385,8 @@ class Zone4Controller extends ZoneBase {
       game.onBanner?.call('Yerdan tishlar chiqdi! Sakrang!');
     }
     if (_spikes.rise > 0.3) {
-      final spikeTop = game.groundY + 4 -
+      final spikeTop = game.groundY +
+          4 -
           (SpikeStrip.spikeH * _spikes.rise).roundToDouble();
       final bottom = p.position.y + p.size.y;
       final left = p.position.x + p.size.x * 0.25;
@@ -352,7 +400,9 @@ class Zone4Controller extends ZoneBase {
       }
     }
 
-    if (!_pitDDropped && footX >= _pitDx - _pitDTrigger && footX < _pitDx + _pitDw) {
+    if (!_pitDDropped &&
+        footX >= _pitDx - _pitDTrigger &&
+        footX < _pitDx + _pitDw) {
       _pitDDropped = true;
       _pitD.triggerFallAnim();
       game.onBanner?.call('Eshik oldida yer tushdi! Sakrang!');
@@ -389,6 +439,7 @@ class Zone4Controller extends ZoneBase {
         if (!_pitADropped) {
           _pitADropped = true;
           _pitA.triggerFallAnim();
+          _dropButtonForPit(0);
         }
 
         if (!_pitCDropped) _pitCArmed = true;
