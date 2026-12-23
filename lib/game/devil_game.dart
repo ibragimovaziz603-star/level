@@ -13,6 +13,7 @@ import '../zones/zone_5.dart';
 import 'blocks.dart';
 import 'entities.dart';
 import 'hero.dart';
+import '../zones/zone_6.dart';
 
 class DevilPixelGame extends FlameGame {
   PixelSkin skin;
@@ -125,6 +126,8 @@ class DevilPixelGame extends FlameGame {
         return Zone4Controller(this);
       case 5:
         return Zone5Controller(this);
+      case 6:
+        return Zone6Controller(this);
       default:
         return Zone1Controller(this);
     }

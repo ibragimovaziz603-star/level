@@ -5,35 +5,27 @@ import '../game/blocks.dart';
 import '../game/entities.dart';
 import 'zone_base.dart';
 
-/// Piksel uslubidagi tikan
+/// Uchburchak tikan (6-zonadagi bilan bir xil)
 class PixelSpike extends PositionComponent {
   PixelSpike({required super.position, required super.size});
 
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    final u = size.x / 6.0;
-    void px(double x, double y, double w, double h, Color c) => canvas.drawRect(
-      Rect.fromLTWH(x * u, y * u, w * u, h * u),
-      Paint()..color = c,
+    final w = size.x, h = size.y;
+    final path = Path()
+      ..moveTo(0, h)
+      ..lineTo(w / 2, 0)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFFE2E8F0));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF0F172A)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
     );
-
-    const light = Color(0xFFF1F5F9);
-    const mid = Color(0xFFCBD5E1);
-    const dark = Color(0xFF64748B);
-    const outline = Color(0xFF18181B);
-
-    px(2.5, 0, 1, 1, outline);
-    px(2, 1, 2, 1, light);
-    px(1.5, 2, 3, 1, light);
-    px(1, 3, 4, 1, light);
-    px(1.5, 4, 3, 1, mid);
-    px(0.5, 5, 5, 1, light);
-    px(1, 6, 4, 1, mid);
-    px(0.5, 7, 5, 1, light);
-    px(0.5, 8, 1, 3, dark);
-    px(4.5, 8, 1, 3, dark);
-    px(1, 8, 4, 3, mid);
   }
 }
 
@@ -80,8 +72,8 @@ class Zone5Controller extends ZoneBase {
   static const double _hiddenTime = 2.5;
   static const double _riseTime = 0.25;
   static const double _upTime = 1.5;
-  static const double _pitX = 1310;
-  static const double _pitWidth = 64;
+  static const double _pitX = 1270;
+  static const double _pitWidth = 100;
 
   static const _boxAreas = [(524.0, 132.0), (974.0, 196.0)];
 

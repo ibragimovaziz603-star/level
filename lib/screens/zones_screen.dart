@@ -24,11 +24,14 @@ class ZonesScreen extends StatelessWidget {
     'Asabbuzar zona: soxta zamin, tosh yomg\'iri, qochuvchi yer, troll qutilar va qochuvchi eshik',
     'Bosganda tushib ketadigan pol + nayzalar',
     'Barcha tuzoqlar va sovg\'alar birga',
+    'Tikanli chuqur, tushadigan toshlar va tikanli shar',
   ];
 
   static const _baseColor = Color(0xFF1E293B);
   static const _accentColor = Color(0xFF38BDF8);
 
+  /// Bitta tizim: 1-zona doim ochiq, qolganlari oldingi zona tugatilsa
+  /// yoki coin bilan ochilsa ochiladi. (Sinov uchun z == 6 olib tashlandi)
   bool _isUnlocked(int z) =>
       z <= unlockedZones || shop.isZoneUnlocked(z);
 
@@ -56,7 +59,7 @@ class ZonesScreen extends StatelessWidget {
                   onTap: onHome,
                 ),
                 const Text(
-                  '5 ZONA',
+                  '6 ZONA',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
@@ -65,7 +68,11 @@ class ZonesScreen extends StatelessWidget {
                     fontFamily: 'monospace',
                     decoration: TextDecoration.none,
                     shadows: [
-                      Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
+                      Shadow(
+                        color: Color(0xFF000000),
+                        offset: Offset(2, 2),
+                        blurRadius: 0,
+                      ),
                     ],
                   ),
                 ),
@@ -91,12 +98,12 @@ class ZonesScreen extends StatelessWidget {
             const SizedBox(height: 14),
             Expanded(
               child: ListView.separated(
-                itemCount: 5,
+                itemCount: _desc.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (_, i) {
                   final z = i + 1;
                   final unlocked = _isUnlocked(z);
-                  final completed = z < unlockedZones;
+                  final completed = z < unlockedZones || shop.isZoneCompleted(z);
                   final coinPrice = kZonePrices[z];
 
                   return GestureDetector(
@@ -118,34 +125,51 @@ class ZonesScreen extends StatelessWidget {
                         ),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: unlocked ? _accentColor.withAlpha(120) : Colors.black,
+                          color: unlocked
+                              ? _accentColor.withAlpha(120)
+                              : Colors.black,
                           width: 2.5,
                         ),
                         boxShadow: const [
-                          BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
+                          BoxShadow(
+                            color: Color(0xFF000000),
+                            offset: Offset(5, 5),
+                            blurRadius: 0,
+                          ),
                         ],
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
                         child: Row(
                           children: [
                             Container(
                               width: 54,
                               height: 54,
                               decoration: BoxDecoration(
-                                color: unlocked ? _accentColor.withAlpha(35) : Colors.black.withAlpha(70),
+                                color: unlocked
+                                    ? _accentColor.withAlpha(35)
+                                    : Colors.black.withAlpha(70),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                  color: unlocked ? _accentColor.withAlpha(150) : Colors.white.withAlpha(40),
+                                  color: unlocked
+                                      ? _accentColor.withAlpha(150)
+                                      : Colors.white.withAlpha(40),
                                   width: 2,
                                 ),
                               ),
                               child: Icon(
                                 unlocked
-                                    ? (completed ? Icons.check_circle : Icons.lock_open)
+                                    ? (completed
+                                        ? Icons.check_circle
+                                        : Icons.lock_open)
                                     : Icons.lock,
                                 color: unlocked
-                                    ? (completed ? const Color(0xFF22C55E) : _accentColor)
+                                    ? (completed
+                                        ? const Color(0xFF22C55E)
+                                        : _accentColor)
                                     : Colors.white.withAlpha(90),
                                 size: 28,
                               ),
@@ -164,26 +188,43 @@ class ZonesScreen extends StatelessWidget {
                                           fontWeight: FontWeight.w900,
                                           fontFamily: 'monospace',
                                           fontSize: 18,
-                                          color: unlocked ? Colors.white : Colors.white.withAlpha(100),
+                                          color: unlocked
+                                              ? Colors.white
+                                              : Colors.white.withAlpha(100),
                                           letterSpacing: 1.2,
                                           decoration: TextDecoration.none,
                                           shadows: unlocked
-                                              ? const [Shadow(color: Color(0x88000000), offset: Offset(2, 2), blurRadius: 0)]
+                                              ? const [
+                                                  Shadow(
+                                                    color: Color(0x88000000),
+                                                    offset: Offset(2, 2),
+                                                    blurRadius: 0,
+                                                  ),
+                                                ]
                                               : null,
                                         ),
                                       ),
                                       const SizedBox(width: 8),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
-                                          color: unlocked ? _accentColor.withAlpha(60) : Colors.black.withAlpha(90),
+                                          color: unlocked
+                                              ? _accentColor.withAlpha(60)
+                                              : Colors.black.withAlpha(90),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Text(
-                                          completed ? 'TUGATILGAN' : '${i + 1}/5',
+                                          completed
+                                              ? 'TUGATILGAN'
+                                              : '$z/${_desc.length}',
                                           style: TextStyle(
                                             color: unlocked
-                                                ? (completed ? const Color(0xFF22C55E) : const Color(0xFFFACC15))
+                                                ? (completed
+                                                    ? const Color(0xFF22C55E)
+                                                    : const Color(0xFFFACC15))
                                                 : Colors.white.withAlpha(90),
                                             fontWeight: FontWeight.w900,
                                             fontFamily: 'monospace',
@@ -196,10 +237,14 @@ class ZonesScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    unlocked ? _desc[i] : 'Bu zona qulflangan. Avval oldingi zonani tugating.',
+                                    unlocked
+                                        ? _desc[i]
+                                        : 'Bu zona qulflangan. Avval oldingi zonani tugating.',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: unlocked ? const Color(0xFFE2E8F0) : Colors.white.withAlpha(80),
+                                      color: unlocked
+                                          ? const Color(0xFFE2E8F0)
+                                          : Colors.white.withAlpha(80),
                                       fontWeight: FontWeight.w600,
                                       decoration: TextDecoration.none,
                                     ),
@@ -211,34 +256,41 @@ class ZonesScreen extends StatelessWidget {
                             if (unlocked)
                               pixelButton(
                                 label: completed ? 'QAYTA' : 'BOSHLASH',
-                                color: completed ? const Color(0xFF2563EB) : const Color(0xFF16A34A),
+                                color: completed
+                                    ? const Color(0xFF2563EB)
+                                    : const Color(0xFF16A34A),
                                 compact: true,
                                 onTap: () => onStart(z),
                               )
                             else if (coinPrice != null)
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  pixelButton(
-                                    label: 'OCHISH 🪙$coinPrice',
-                                    color: const Color(0xFFF59E0B),
-                                    compact: true,
-                                    onTap: () => onUnlockWithCoins(z),
-                                  ),
-                                ],
+                              pixelButton(
+                                label: 'OCHISH 🪙$coinPrice',
+                                color: const Color(0xFFF59E0B),
+                                compact: true,
+                                onTap: () => onUnlockWithCoins(z),
                               )
                             else
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withAlpha(70),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: Colors.white.withAlpha(40), width: 2),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(40),
+                                    width: 2,
+                                  ),
                                 ),
                                 child: const Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.lock, color: Colors.white54, size: 16),
+                                    Icon(
+                                      Icons.lock,
+                                      color: Colors.white54,
+                                      size: 16,
+                                    ),
                                     SizedBox(width: 6),
                                     Text(
                                       'QULF',
