@@ -50,11 +50,11 @@ class _AppRouterState extends State<AppRouter> {
   }
 
   DevilPixelGame _createGame(int z) => DevilPixelGame(
-    skin: skin,
-    zone: z,
-    onBanner: _showBanner,
-    onZoneFinished: _onZoneFinished,
-  );
+        skin: skin,
+        zone: z,
+        onBanner: _showBanner,
+        onZoneFinished: _onZoneFinished,
+      );
 
   void _showBanner(String m) {
     if (!mounted) return;
@@ -75,8 +75,9 @@ class _AppRouterState extends State<AppRouter> {
   }
 
   void startZone(int z) {
-    if (z > unlockedZones) {
-      _showBanner('Bu zona hali qulflangan! Avval oldingi zonani tugating.');
+    final available = z <= unlockedZones || shop.isZoneUnlocked(z);
+    if (!available) {
+      _showBanner('Bu zona qulflangan! Coin bilan oching yoki oldingi zonani tugating.');
       return;
     }
     setState(() {
@@ -87,6 +88,16 @@ class _AppRouterState extends State<AppRouter> {
       screen = ScreenType.play;
       game = _createGame(z);
     });
+  }
+
+  void unlockZoneWithCoins(int z) {
+    final price = kZonePrices[z];
+    if (price == null) return;
+    if (shop.unlockZoneWithCoins(z)) {
+      _showBanner('ZONA $z ochildi! (-$price 🪙)');
+    } else {
+      _showBanner('Coin yetarli emas! Kerak: 🪙$price');
+    }
   }
 
   void goTo(ScreenType s) => setState(() => screen = s);
@@ -106,8 +117,7 @@ class _AppRouterState extends State<AppRouter> {
           if (screen == ScreenType.entry)
             EntryScreen(
               subtitle: '',
-              onOnline: () =>
-                  _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
+              onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
               onSolo: () => goTo(ScreenType.hub),
             ),
           if (screen == ScreenType.hub)
@@ -127,11 +137,16 @@ class _AppRouterState extends State<AppRouter> {
           if (screen == ScreenType.zones)
             ZonesScreen(
               unlockedZones: unlockedZones,
+              shop: shop,
               onHome: () => goTo(ScreenType.hub),
               onStart: startZone,
+              onUnlockWithCoins: unlockZoneWithCoins,
             ),
           if (screen == ScreenType.shop)
-            ShopScreen(shop: shop, onHome: () => goTo(ScreenType.hub)),
+            ShopScreen(
+              shop: shop,
+              onHome: () => goTo(ScreenType.hub),
+            ),
           if (screen == ScreenType.play)
             PlayScreen(
               game: game,

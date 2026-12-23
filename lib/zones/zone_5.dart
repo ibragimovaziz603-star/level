@@ -13,8 +13,10 @@ class PixelSpike extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
     final u = size.x / 6.0;
-    void px(double x, double y, double w, double h, Color c) =>
-        canvas.drawRect(Rect.fromLTWH(x * u, y * u, w * u, h * u), Paint()..color = c);
+    void px(double x, double y, double w, double h, Color c) => canvas.drawRect(
+      Rect.fromLTWH(x * u, y * u, w * u, h * u),
+      Paint()..color = c,
+    );
 
     const light = Color(0xFFF1F5F9);
     const mid = Color(0xFFCBD5E1);
@@ -41,11 +43,11 @@ class Zone5Button extends PositionComponent {
   bool pressed = false;
 
   Zone5Button({required this.centerX, required double groundY})
-      : super(
-          position: Vector2(centerX - 12, groundY - 9),
-          size: Vector2(24, 9),
-          priority: 10,
-        );
+    : super(
+        position: Vector2(centerX - 12, groundY - 9),
+        size: Vector2(24, 9),
+        priority: 10,
+      );
 
   @override
   void render(Canvas canvas) {
@@ -101,22 +103,24 @@ class Zone5Controller extends ZoneBase {
   void load() {
     final gy = game.groundY;
 
-    game.add(RectangleComponent(
-      position: Vector2(0, -500),
-      size: Vector2(2400, 2000),
-      paint: Paint()..color = const Color(0xFFF9B707),
-      priority: -1000,
-    ));
+    game.add(
+      RectangleComponent(
+        position: Vector2(0, -500),
+        size: Vector2(2400, 2000),
+        paint: Paint()..color = const Color(0xFFF9B707),
+        priority: -1000,
+      ),
+    );
 
     _addBlock(0, gy, _pitX, 700);
     _addBlock(_pitX + _pitWidth, gy, 2400 - _pitX - _pitWidth, 700);
 
     game.finishDoor = FinishDoorComponent(
-      position: Vector2(1430, gy - 76),
+      position: Vector2(1380, gy - 76),
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1482;
+    game.maxPlayerX = 1430;
 
     reset();
   }
@@ -226,7 +230,8 @@ class Zone5Controller extends ZoneBase {
     final top = game.groundY - _boxHeight;
 
     for (final (x, width) in _boxAreas) {
-      final overlaps = p.position.x + p.size.x * 0.75 > x &&
+      final overlaps =
+          p.position.x + p.size.x * 0.75 > x &&
           p.position.x + p.size.x * 0.25 < x + width;
       if (!overlaps) continue;
 
@@ -302,10 +307,7 @@ class Zone5Controller extends ZoneBase {
         _addSpike(_spikeCenterX + i * 12);
       }
 
-      _bombButton = Zone5Button(
-        centerX: bombX,
-        groundY: gy,
-      );
+      _bombButton = Zone5Button(centerX: bombX, groundY: gy);
       game.add(_bombButton!);
       game.onBanner?.call('Oldinda tikan! Sakrab o\'t!');
     }
@@ -318,10 +320,7 @@ class Zone5Controller extends ZoneBase {
         _addSpike(_spikeCenterX + 36 + i * 12);
       }
 
-      _clearButton = Zone5Button(
-        centerX: clearX,
-        groundY: gy,
-      );
+      _clearButton = Zone5Button(centerX: clearX, groundY: gy);
       game.add(_clearButton!);
       game.onBanner?.call('Tikanlar ko\'paydi! Orqaga qara!');
     }
@@ -351,8 +350,8 @@ class Zone5Controller extends ZoneBase {
     }
 
     for (final s in [..._spikes, if (_rise > 0.5) ..._timedSpikes]) {
-      final overX = right > s.position.x + 2 &&
-          left < s.position.x + s.size.x - 2;
+      final overX =
+          right > s.position.x + 2 && left < s.position.x + s.size.x - 2;
       if (overX && bottom > gy - 10) {
         game.onBanner?.call('Tikanga tushdingiz!');
         game.respawnPlayer();

@@ -55,7 +55,6 @@ class DevilPixelGame extends FlameGame {
   final double groundY = 445;
   final Vector2 startPos = Vector2(70, 341);
 
-  // Klaviatura uchun listener
   late final FocusNode _focusNode;
   late final TextInputListener _keyListener;
 
@@ -74,7 +73,7 @@ class DevilPixelGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    // Klaviatura listenerini qo'shish
+    // Klaviatura listener
     _focusNode = FocusNode();
     _keyListener = TextInputListener(
       onKeyEvent: _onKeyEvent,
@@ -87,6 +86,9 @@ class DevilPixelGame extends FlameGame {
 
     player = AnimatedHero(skin: skin)..position = startPos.clone();
     add(player);
+
+    // ===== KAMERA: player'ni kuzatadi =====
+    camera.follow(player);
   }
 
   @override
@@ -97,9 +99,11 @@ class DevilPixelGame extends FlameGame {
   }
 
   void _onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
-    left = keysPressed.contains(LogicalKeyboardKey.keyA) ||
+    left =
+        keysPressed.contains(LogicalKeyboardKey.keyA) ||
         keysPressed.contains(LogicalKeyboardKey.arrowLeft);
-    right = keysPressed.contains(LogicalKeyboardKey.keyD) ||
+    right =
+        keysPressed.contains(LogicalKeyboardKey.keyD) ||
         keysPressed.contains(LogicalKeyboardKey.arrowRight);
 
     if (event is KeyDownEvent &&
@@ -130,8 +134,7 @@ class DevilPixelGame extends FlameGame {
     if (footY < groundY - 6 || footY > groundY + 20) return false;
     for (final blk in blocks) {
       if (blk.visible && !blk.falling && blk.size.x > 0) {
-        if (footX >= blk.position.x &&
-            footX <= blk.position.x + blk.size.x) {
+        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
           return true;
         }
       }
@@ -149,7 +152,8 @@ class DevilPixelGame extends FlameGame {
     for (final t in trees) {
       if (t.broken) continue;
       final r = t.canopyWalkRect;
-      final overX = (centerFoot >= r.left && centerFoot <= r.right) ||
+      final overX =
+          (centerFoot >= r.left && centerFoot <= r.right) ||
           (leftFoot >= r.left && leftFoot <= r.right) ||
           (rightFoot >= r.left && rightFoot <= r.right);
       if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) {
@@ -305,8 +309,7 @@ class TextInputListener extends Component {
 
   @override
   void onLoad() {
-    final binding = HardwareKeyboard.instance;
-    binding.addHandler(_handleKey);
+    HardwareKeyboard.instance.addHandler(_handleKey);
     focusNode.requestFocus();
   }
 

@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import '../models/shop_state.dart';
 import '../widgets/pixel_button.dart';
 
 class ZonesScreen extends StatelessWidget {
-  final int unlockedZones;
+  final int unlockedZones; // o'yin orqali ochilgan
+  final ShopState shop;
   final VoidCallback onHome;
   final void Function(int) onStart;
+  final void Function(int) onUnlockWithCoins;
 
   const ZonesScreen({
     super.key,
     required this.unlockedZones,
+    required this.shop,
     required this.onHome,
     required this.onStart,
+    required this.onUnlockWithCoins,
   });
 
   static const _desc = [
@@ -23,6 +28,9 @@ class ZonesScreen extends StatelessWidget {
 
   static const _baseColor = Color(0xFF1E293B);
   static const _accentColor = Color(0xFF38BDF8);
+
+  bool _isUnlocked(int z) =>
+      z <= unlockedZones || shop.isZoneUnlocked(z);
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +69,23 @@ class ZonesScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 100),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A1F35),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFACC15), width: 2),
+                  ),
+                  child: Text(
+                    '🪙 ${shop.coins}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFFACC15),
+                      fontFamily: 'monospace',
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 14),
@@ -71,8 +95,9 @@ class ZonesScreen extends StatelessWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 12),
                 itemBuilder: (_, i) {
                   final z = i + 1;
-                  final unlocked = z <= unlockedZones;
+                  final unlocked = _isUnlocked(z);
                   final completed = z < unlockedZones;
+                  final coinPrice = kZonePrices[z];
 
                   return GestureDetector(
                     onTap: unlocked ? () => onStart(z) : null,
@@ -189,6 +214,18 @@ class ZonesScreen extends StatelessWidget {
                                 color: completed ? const Color(0xFF2563EB) : const Color(0xFF16A34A),
                                 compact: true,
                                 onTap: () => onStart(z),
+                              )
+                            else if (coinPrice != null)
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  pixelButton(
+                                    label: 'OCHISH 🪙$coinPrice',
+                                    color: const Color(0xFFF59E0B),
+                                    compact: true,
+                                    onTap: () => onUnlockWithCoins(z),
+                                  ),
+                                ],
                               )
                             else
                               Container(

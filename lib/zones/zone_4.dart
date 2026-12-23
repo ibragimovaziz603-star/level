@@ -25,9 +25,9 @@ class FloorButton extends PositionComponent {
     required double centerX,
     required double groundY,
   }) : super(
-          position: Vector2(centerX - 13, groundY - 10),
-          size: Vector2(26, 10),
-        );
+         position: Vector2(centerX - 13, groundY - 10),
+         size: Vector2(26, 10),
+       );
 
   double get centerX => position.x + size.x / 2;
 
@@ -119,10 +119,10 @@ class SpikeStrip extends PositionComponent {
   bool triggered = false;
 
   SpikeStrip({required double x, required double groundY, required this.count})
-      : super(
-          position: Vector2(x, groundY - spikeH + 4),
-          size: Vector2(count * spikeW, spikeH),
-        );
+    : super(
+        position: Vector2(x, groundY - spikeH + 4),
+        size: Vector2(count * spikeW, spikeH),
+      );
 
   void resetState() {
     triggered = false;
@@ -162,10 +162,7 @@ class SpikeStrip extends PositionComponent {
         canvas.drawRect(Rect.fromLTWH(left, y, bandW, h), fill);
 
         if (bandW >= 4) {
-          canvas.drawRect(
-            Rect.fromLTWH(left, y, 2, h),
-            highlight,
-          );
+          canvas.drawRect(Rect.fromLTWH(left, y, 2, h), highlight);
         }
       }
     }
@@ -197,8 +194,7 @@ class Zone4Controller extends ZoneBase {
 
   static const double _launch2 = -540.0;
   static const double _launch3 = -600.0;
-
-  static const double doorX = 1432.0;
+  static const double doorX = 1380.0;
 
   static const double _firstDoorX = 900.0;
   // 1) Eshikni sal kechroq qochirish uchun masofani kattaroq qildik (130 -> 80)
@@ -246,7 +242,7 @@ class Zone4Controller extends ZoneBase {
       ),
     );
 
-    game.maxPlayerX = 1480.0;
+    game.maxPlayerX = 1430.0; // 1480 → 1430
 
     FloorBlock mk(double x, double w) {
       final b = FloorBlock(
@@ -373,8 +369,7 @@ class Zone4Controller extends ZoneBase {
     final p = game.player;
     final footX = p.position.x + p.size.x * 0.5;
 
-    if (!_doorMoved &&
-        (footX - (_firstDoorX + 28)).abs() < _firstDoorTrigger) {
+    if (!_doorMoved && (footX - (_firstDoorX + 28)).abs() < _firstDoorTrigger) {
       _doorMoved = true;
       game.finishDoor.position = Vector2(doorX, game.groundY - 76);
       game.onBanner?.call("Eshik boshqa joyga ko'chdi!");
@@ -385,9 +380,8 @@ class Zone4Controller extends ZoneBase {
       game.onBanner?.call('Yerdan tishlar chiqdi! Sakrang!');
     }
     if (_spikes.rise > 0.3) {
-      final spikeTop = game.groundY +
-          4 -
-          (SpikeStrip.spikeH * _spikes.rise).roundToDouble();
+      final spikeTop =
+          game.groundY + 4 - (SpikeStrip.spikeH * _spikes.rise).roundToDouble();
       final bottom = p.position.y + p.size.y;
       final left = p.position.x + p.size.x * 0.25;
       final right = p.position.x + p.size.x * 0.75;

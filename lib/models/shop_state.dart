@@ -33,24 +33,32 @@ const List<Ability> kAbilities = [
   ),
 ];
 
+/// Zonalarni coin bilan ochish narxlari (zona 1 bepul)
+const Map<int, int> kZonePrices = {
+  2: 10,
+  3: 25,
+  4: 30,
+  5: 50,
+};
+
 class ShopState extends ChangeNotifier {
   int _coins = 0;
   final Map<String, int> _counts = {};
+  final Set<int> _unlockedByCoins = {};
 
   int get coins => _coins;
 
-  /// Miqdorni olish (0 = yo'q)
   int countOf(String id) => _counts[id] ?? 0;
 
-  /// Miqdori > 0 bo'lsa true
   bool has(String id) => countOf(id) > 0;
+
+  bool isZoneUnlocked(int z) => z <= 1 || _unlockedByCoins.contains(z);
 
   void addCoins(int amount) {
     _coins += amount;
     notifyListeners();
   }
 
-  /// Qobiliyat sotib olish (1 dona)
   bool buyAbility(Ability a) {
     if (_coins < a.price) return false;
     _coins -= a.price;
@@ -59,7 +67,6 @@ class ShopState extends ChangeNotifier {
     return true;
   }
 
-  /// Qobiliyatni ishlatish (1 dona kamayadi)
   bool useAbility(String id) {
     final c = _counts[id] ?? 0;
     if (c <= 0) return false;
@@ -68,9 +75,22 @@ class ShopState extends ChangeNotifier {
     return true;
   }
 
+  /// Zonani coin bilan ochish. Muvaffaqiyatli bo'lsa true qaytaradi.
+  bool unlockZoneWithCoins(int zone) {
+    if (zone <= 1 || _unlockedByCoins.contains(zone)) return true;
+    final price = kZonePrices[zone];
+    if (price == null) return false;
+    if (_coins < price) return false;
+    _coins -= price;
+    _unlockedByCoins.add(zone);
+    notifyListeners();
+    return true;
+  }
+
   void reset() {
     _coins = 0;
     _counts.clear();
+    _unlockedByCoins.clear();
     notifyListeners();
   }
 }
