@@ -13,6 +13,8 @@ import '../skins/entry_screen.dart';
 
 enum ScreenType { entry, hub, skins, zones, play, shop }
 
+const int kZoneCount = 8;
+
 class AppRouter extends StatefulWidget {
   const AppRouter({super.key});
 
@@ -67,7 +69,8 @@ class _AppRouterState extends State<AppRouter> {
   void _onZoneFinished() {
     if (!mounted) return;
     setState(() {
-      if (zone < 7) {
+      shop.completeZone(zone);
+      if (zone < kZoneCount) {
         unlockedZones = max(unlockedZones, zone + 1);
       }
       showWinOverlay = true;
@@ -91,9 +94,22 @@ class _AppRouterState extends State<AppRouter> {
   }
 
   void unlockZoneWithCoins(int z) {
-    final price = kZonePrices[z];
-    if (price == null) return;
-    if (shop.unlockZoneWithCoins(z)) {
+    final int price = z == 8 ? 200 : (kZonePrices[z] ?? 999999);
+
+    if (shop.isZoneUnlocked(z)) {
+      _showBanner('ZONA $z allaqachon ochilgan!');
+      return;
+    }
+
+    if (shop.coins < price) {
+      _showBanner('Coin yetarli emas! Kerak: 🪙$price (Sizda: 🪙${shop.coins})');
+      return;
+    }
+
+    if (shop.unlockZoneWithCoins(z, price)) {
+      setState(() {
+        unlockedZones = max(unlockedZones, z);
+      });
       _showBanner('ZONA $z ochildi! (-$price 🪙)');
     } else {
       _showBanner('Coin yetarli emas! Kerak: 🪙$price');
@@ -170,7 +186,7 @@ class _AppRouterState extends State<AppRouter> {
                   screen = ScreenType.hub;
                 });
               },
-              onNext: zone < 7 ? () => startZone(zone + 1) : null,
+              onNext: zone < kZoneCount ? () => startZone(zone + 1) : null,
               onRetry: () => startZone(zone),
               onMenu: () => setState(() {
                 showWinOverlay = false;

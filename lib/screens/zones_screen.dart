@@ -8,24 +8,16 @@ import '../models/shop_state.dart';
 import '../game/painters.dart';
 import 'zones_art.dart';
 
-// =====================================================================
-//  ZONA TANLASH — KUN BOTISHI MANZARASI
-//  Fon: botayotgan quyosh, qasr, yiqilgan ritsar, lolalar (piksel rasm).
-//  Ustida: suzuvchi orollar, qulflangan eshiklar, mash'alalar, zanjirlar.
-//
-//  Animatsiyalar: quyosh nafas oladi, bulutlar suzadi, qasr derazalari
-//  miltillaydi, mash'ala yonadi, uchqunlar ko'tariladi, qushlar uchadi,
-//  orollar suzadi, olov tebranadi, tanlangan eshik yonib turadi.
-// =====================================================================
-
 const double _mapW = 1306;
 const double _mapH = 687;
 
-// orollarning (o'rta x, plita tepasi y) joylashuvi — rasmdagidek zigzag
-const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382];
+const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422];
+
+const double _zone8X = 1340;
+const double _panShift = 170;
 
 class ZonesScreen extends StatefulWidget {
-  final int unlockedZones; // o'yin orqali ochilgan
+  final int unlockedZones;
   final ShopState shop;
   final VoidCallback onHome;
   final void Function(int) onStart;
@@ -40,7 +32,6 @@ class ZonesScreen extends StatefulWidget {
     required this.onUnlockWithCoins,
   });
 
-  /// main() ichida chaqirsangiz, fon oldindan tayyor bo'ladi
   static Future<void> preload() => _ZnArt.load().then((_) {});
 
   @override
@@ -56,10 +47,15 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
     'Barcha tuzoqlar va sovg\'alar birga',
     'Oxirgi va eng qiyin sinov',
     'Tez orada...',
+    'Yangi sakkizinchi zona',
   ];
 
-  // zonalar soni narxlar ro'yxatidan olinadi
-  final int _count = kZonePrices.keys.fold(1, max);
+  final int _count = 8;
+
+  late final AnimationController _pan = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 350),
+  );
 
   final ValueNotifier<double> _time = ValueNotifier<double>(0);
   late final Ticker _ticker;
@@ -83,6 +79,7 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
   void initState() {
     super.initState();
     _selected = widget.unlockedZones.clamp(1, _count);
+    if (_selected == 8) _pan.value = 1;
     _ticker = createTicker((e) => _time.value = e.inMicroseconds / 1e6)..start();
     _ZnArt.load().then((im) {
       if (mounted) setState(() => _bg = im);
@@ -95,12 +92,17 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
     _time.dispose();
     _open.dispose();
     _shake.dispose();
+    _pan.dispose();
     super.dispose();
   }
 
   Future<void> _enter(int z) async {
     if (_busy) return;
     setState(() => _selected = z);
+    if (z == 8 && _pan.value < 0.6) {
+      _pan.animateTo(1, curve: Curves.easeOut);
+      return;
+    }
     if (!_isUnlocked(z)) {
       _shake.forward(from: 0);
       return;
@@ -114,28 +116,42 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
     _busy = false;
   }
 
-  /// Orolning (o'rta x, plita tepasi y) koordinatasi
   Offset _slab(int i) {
-    final x = _count > 1 ? 187.0 + i * (932.0 / (_count - 1)) : 653.0;
-    return Offset(x, _syPattern[i % _syPattern.length]);
+    final x = i < 7 ? 187.0 + i * (932.0 / 6) : _zone8X;
+    return Offset(x - _pan.value * _panShift, _syPattern[i]);
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    _pan.value -= (d.primaryDelta ?? 0) / 300;
+  }
+
+  void _dragEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final open = v < -200 || (v <= 200 && _pan.value > 0.4);
+    _pan.animateTo(open ? 1 : 0, curve: Curves.easeOut);
   }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(
-            child: CustomPaint(painter: _ZnBackdrop(_bg, _time)),
-          ),
-          Center(
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(width: _mapW, height: _mapH, child: _map()),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: _dragUpdate,
+      onHorizontalDragEnd: _dragEnd,
+      child: SizedBox.expand(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(
+              child: CustomPaint(painter: _ZnBackdrop(_bg, _time)),
             ),
-          ),
-        ],
+            Center(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(width: _mapW, height: _mapH, child: _map()),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -144,9 +160,10 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
     final z = _selected;
     final unlocked = _isUnlocked(z);
     final completed = z < widget.unlockedZones;
-    final price = kZonePrices[z];
+    final int? price = z == 8 ? 200 : kZonePrices[z];
 
     return Stack(
+      clipBehavior: Clip.none,
       children: [
         Positioned.fill(
           child: CustomPaint(
@@ -160,31 +177,40 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
               time: _time,
               open: _open,
               shake: _shake,
+              pan: _pan,
             ),
           ),
         ),
-        // orollar ustidagi bosish joylari
-        for (var i = 0; i < _count; i++)
-          Positioned(
-            left: _slab(i).dx - 92,
-            top: _slab(i).dy - 112,
-            width: 184,
-            height: 214,
-            child: Semantics(
-              button: true,
-              label: 'Zona ${i + 1}',
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                onEnter: (_) => setState(() => _hover = i + 1),
-                onExit: (_) => setState(() => _hover = null),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _enter(i + 1),
-                ),
-              ),
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: _pan,
+            builder: (context, _) => Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < _count; i++)
+                  Positioned(
+                    left: _slab(i).dx - 92,
+                    top: _slab(i).dy - 112,
+                    width: 184,
+                    height: 214,
+                    child: Semantics(
+                      button: true,
+                      label: 'Zona ${i + 1}',
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        onEnter: (_) => setState(() => _hover = i + 1),
+                        onExit: (_) => setState(() => _hover = null),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _enter(i + 1),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-        // KIRISH
+        ),
         Positioned(
           left: 30,
           top: 10,
@@ -196,7 +222,6 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
             onTap: widget.onHome,
           ),
         ),
-        // sarlavha
         Positioned(
           left: 0,
           right: 0,
@@ -205,7 +230,6 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
             child: Text('$_count ZONA', textAlign: TextAlign.center, style: _text(40)),
           ),
         ),
-        // tangalar
         Positioned(
           right: 26,
           top: 10,
@@ -222,7 +246,6 @@ class _ZonesScreenState extends State<ZonesScreen> with TickerProviderStateMixin
             ),
           ),
         ),
-        // tanlangan zona haqida (pastki panel)
         Positioned(
           left: 311,
           right: 84,
@@ -298,7 +321,6 @@ ShapeDecoration _panel() => ShapeDecoration(
       shadows: const [BoxShadow(color: Color(0x667B3FE4), blurRadius: 14)],
     );
 
-/// Oltin tanga belgisi (emoji o'rniga — hamma qurilmada bir xil ko'rinadi)
 class _CoinIcon extends StatelessWidget {
   final double size;
   const _CoinIcon({required this.size});
@@ -405,10 +427,6 @@ class _MapButtonState extends State<_MapButton> {
   }
 }
 
-// =====================================================================
-//  FON RASMI (RLE -> ui.Image)
-// =====================================================================
-
 class _ZnArt {
   static Future<ui.Image>? _f;
   static Future<ui.Image> load() => _f ??= _decode();
@@ -447,10 +465,6 @@ class _ZnArt {
     return done.future;
   }
 }
-
-// =====================================================================
-//  FON + ANIMATSIYALAR (katak koordinatalarida)
-// =====================================================================
 
 class _ZnBackdrop extends CustomPainter {
   final ui.Image? img;
@@ -510,10 +524,8 @@ class _ZnBackdrop extends CustomPainter {
     canvas.translate(ox, oy);
     canvas.scale(scale);
 
-    // 1) asosiy rasm
     canvas.drawImageRect(im, Rect.fromLTWH(0, 0, w, h), Rect.fromLTWH(0, 0, w, h), _img);
 
-    // 2) quyosh nuri (nafas oladi)
     final pulse = 0.5 + 0.5 * sin(t * 1.2);
     for (int i = 0; i < 5; i++) {
       final r = kZoneSunR + 3.0 + i * 6.0 + pulse * 3.0;
@@ -522,7 +534,6 @@ class _ZnBackdrop extends CustomPainter {
       canvas.drawCircle(Offset(kZoneSunX, kZoneSunY), r, _fill);
     }
 
-    // 3) suzuvchi bulut chiziqlari
     for (int i = 0; i < 7; i++) {
       final cw = 46.0 + (i % 4) * 14.0;
       final speed = 1.1 + (i % 5) * 0.6;
@@ -535,7 +546,6 @@ class _ZnBackdrop extends CustomPainter {
       _cell(canvas, (x + cw * 0.3).roundToDouble(), y.roundToDouble() + 2, cw * 0.5, 1, col);
     }
 
-    // 4) qasr derazalari miltillashi
     for (int i = 0; i < kZoneWindows.length; i++) {
       final wd = kZoneWindows[i];
       final f = sin(t * (2.1 + i * 0.8) + i * 2.3) + sin(t * 5.3 + i * 3.1) * 0.5;
@@ -553,7 +563,6 @@ class _ZnBackdrop extends CustomPainter {
       }
     }
 
-    // 5) devordagi mash'ala
     final fl = sin(t * 11) * 0.5 + sin(t * 17.3) * 0.5;
     _fill.color = Color.fromRGBO(255, 150, 40, 0.20 + 0.06 * fl);
     canvas.drawCircle(Offset(kZoneTorchX, kZoneTorchY - 2), 9 + fl, _fill);
@@ -561,7 +570,6 @@ class _ZnBackdrop extends CustomPainter {
     _cell(canvas, (kZoneTorchX - 1).roundToDouble(), (kZoneTorchY - 7 - fl).roundToDouble(), 2, 7 + fl, const Color(0xFFFBBF24));
     _cell(canvas, kZoneTorchX.roundToDouble(), (kZoneTorchY - 10 - fl * 1.5).roundToDouble(), 1, 3, const Color(0xFFFDE68A));
 
-    // 6) ko'tariluvchi uchqunlar
     for (int i = 0; i < 30; i++) {
       final v = 5.0 + (i % 5) * 1.6;
       final x0 = (i * 37.0) % w;
@@ -577,7 +585,6 @@ class _ZnBackdrop extends CustomPainter {
       }
     }
 
-    // 7) qushlar
     for (int i = 0; i < _birds.length; i++) {
       final speed = 6.0 + i * 1.5;
       final span = w + 80.0;
@@ -594,7 +601,6 @@ class _ZnBackdrop extends CustomPainter {
       }
     }
 
-    // 8) pastdagi tuman
     for (int i = 0; i < 4; i++) {
       final mw = 70.0 + i * 16.0;
       final speed = 2.0 + i * 0.7;
@@ -613,10 +619,6 @@ class _ZnBackdrop extends CustomPainter {
   bool shouldRepaint(covariant _ZnBackdrop old) => old.img != img;
 }
 
-// =====================================================================
-//  OROLLAR, ZANJIRLAR, ESHIKLAR (xarita koordinatalarida 1306 x 687)
-// =====================================================================
-
 class _MapPainter extends CustomPainter {
   final int count;
   final Offset Function(int) slab;
@@ -627,6 +629,7 @@ class _MapPainter extends CustomPainter {
   final ValueNotifier<double> time;
   final Animation<double> open;
   final Animation<double> shake;
+  final Animation<double> pan;
 
   _MapPainter({
     required this.count,
@@ -638,7 +641,8 @@ class _MapPainter extends CustomPainter {
     required this.time,
     required this.open,
     required this.shake,
-  }) : super(repaint: Listenable.merge([time, open, shake]));
+    required this.pan,
+  }) : super(repaint: Listenable.merge([time, open, shake, pan]));
 
   final Paint _p = Paint()..isAntiAlias = false;
 
@@ -663,19 +667,41 @@ class _MapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < count - 1; i++) {
+    for (var i = 0; i < count - 2; i++) {
       _chain(canvas, _float(i), _float(i + 1), _half(i), _half(i + 1), isUnlocked(i + 2));
     }
-    for (var i = 0; i < count; i++) {
-      final o = _float(i);
-      _island(canvas, o, i);
-      _tower(canvas, o, i + 1);
-      _torches(canvas, o, i);
-      _badge(canvas, o, i + 1);
+    for (var i = 0; i < count - 1; i++) {
+      _zone(canvas, i);
     }
+    _lastZone(canvas);
   }
 
-  // ---------- zanjir ----------
+  void _zone(Canvas canvas, int i) {
+    final o = _float(i);
+    _island(canvas, o, i);
+    _tower(canvas, o, i + 1);
+    _torches(canvas, o, i);
+    _badge(canvas, o, i + 1);
+  }
+
+  void _lastZone(Canvas canvas) {
+    final i = count - 1;
+    final t = pan.value.clamp(0.0, 1.0).toDouble();
+    final faded = t < 0.98;
+    if (faded) {
+      final blur = 4.0 * (1 - t);
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, 0.45 + 0.55 * t)
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      );
+    }
+    _chain(canvas, _float(i - 1), _float(i), _half(i - 1), _half(i), isUnlocked(i + 1));
+    _zone(canvas, i);
+    if (faded) canvas.restore();
+  }
+
   void _chain(Canvas c, Offset a, Offset b, double ha, double hb, bool ready) {
     final from = Offset(a.dx + ha - 2, a.dy + 14);
     final to = Offset(b.dx - hb + 2, b.dy + 14);
@@ -690,19 +716,16 @@ class _MapPainter extends CustomPainter {
       _rect(c, o.dx - (horizontal ? 4 : 2), o.dy - (horizontal ? 2 : 4), horizontal ? 8 : 4, horizontal ? 4 : 8, dark);
       _rect(c, o.dx - (horizontal ? 3 : 1), o.dy - (horizontal ? 1 : 3), horizontal ? 4 : 2, horizontal ? 2 : 4, light);
     }
-    // osilib turgan yuk
     final w = at(0.12);
     _rect(c, w.dx - 5, w.dy + 4, 10, 16, const Color(0xFF14102A));
     _rect(c, w.dx - 3, w.dy + 6, 6, 12, const Color(0xFF6B5E8C));
   }
 
-  // ---------- orol ----------
   void _island(Canvas c, Offset o, int i) {
     final x = o.dx, y = o.dy;
     final on = isUnlocked(i + 1);
     final half = _half(i);
 
-    // tosh konus
     final left = on ? const Color(0xFF46397A) : const Color(0xFF382F5E);
     final body = on ? const Color(0xFF3A2E66) : const Color(0xFF2E2652);
     final right = on ? const Color(0xFF241C42) : const Color(0xFF1E183A);
@@ -738,14 +761,12 @@ class _MapPainter extends CustomPainter {
       Offset(x, y + 92),
     ], right);
     c.drawPath(cone, outline);
-    // yoriqlar
     for (var k = 0; k < 4; k++) {
       final cx = x - half * 0.5 + k * half * 0.34 + (i * 7) % 9;
       _rect(c, cx, y + 30 + k * 8, 3, 12, const Color(0xFF6A58A8));
       _rect(c, cx + 3, y + 38 + k * 8, 3, 6, const Color(0xFF120D26));
     }
 
-    // plita
     _rect(c, x - half - 2, y - 2, half * 2 + 4, 28, const Color(0xFF110D24));
     _rect(c, x - half, y, half * 2, 22, on ? const Color(0xFF6E6296) : const Color(0xFF584E7E));
     _rect(c, x - half, y, half * 2, 5, on ? const Color(0xFF9488BD) : const Color(0xFF7468A0));
@@ -756,7 +777,6 @@ class _MapPainter extends CustomPainter {
       _rect(c, x - half + 8 + k * 20, y + 22, 9, 3, const Color(0xFF3A3160));
     }
 
-    // moxor qoplami
     final moss = on ? const Color(0xFF7C8B2E) : const Color(0xFF55602F);
     _rect(c, x - half - 2, y - 6, half * 2 + 4, 6, moss);
     for (var k = 0; k < 13; k++) {
@@ -765,7 +785,6 @@ class _MapPainter extends CustomPainter {
       _rect(c, fx + 5, y + 1, 3, 3, const Color(0xFF3B4624));
     }
 
-    // chekkadagi o'tlar va gullar
     for (final sx in [-half + 6, half - 28]) {
       for (var k = 0; k < 4; k++) {
         final gx = x + sx + k * 6;
@@ -777,7 +796,6 @@ class _MapPainter extends CustomPainter {
     }
   }
 
-  // ---------- eshik minorasi ----------
   void _tower(Canvas c, Offset o, int z) {
     final on = isUnlocked(z);
     final done = z < completedBelow;
@@ -791,7 +809,6 @@ class _MapPainter extends CustomPainter {
     final k = big ? 1.04 : 1.0;
     final top = o.dy - 94 * k;
 
-    // yonib turgan nur
     if (on) {
       final pulse = 0.5 + 0.5 * sin(t * 2.5 + z);
       final center = Offset(x, top + 48);
@@ -807,10 +824,8 @@ class _MapPainter extends CustomPainter {
       );
     }
 
-    // ramka
     _rect(c, x - 43, top - 5, 86, 100, const Color(0xFF110D24));
     _rect(c, x - 40, top, 80, 94, const Color(0xFF1C1634));
-    // ustunlar
     final pillar = on ? const Color(0xFFA79BCB) : const Color(0xFF5E557E);
     final pillarHi = on ? const Color(0xFFD0C6EC) : const Color(0xFF7A709E);
     final pillarLo = on ? const Color(0xFF6E628F) : const Color(0xFF433B62);
@@ -819,13 +834,10 @@ class _MapPainter extends CustomPainter {
       _rect(c, px, top + 4, 4, 90, pillarHi);
       _rect(c, px + 12, top + 4, 4, 90, pillarLo);
     }
-    // peshtoq
     _rect(c, x - 44, top - 7, 88, 12, const Color(0xFF231C3E));
     _rect(c, x - 40, top - 4, 80, 4, const Color(0xFF3A3060));
-    // ichki o'yiq
     _rect(c, x - 24, top + 6, 48, 88, const Color(0xFF2B170F));
 
-    // eshik tanasi
     final dx = x - 20, dy = top + 10, dw = 40.0, dh = 84.0;
     if (on) {
       _openDoor(c, dx, dy, dw, dh, sel ? open.value : 0);
@@ -836,7 +848,6 @@ class _MapPainter extends CustomPainter {
       _padlock(c, Offset(x, dy + 44));
     }
 
-    // tanlangan eshik ustidagi ko'rsatkich
     if (sel) {
       final ay = top - 36 + sin(t * 5) * 6;
       _poly(c, [Offset(x - 21, ay - 3), Offset(x + 21, ay - 3), Offset(x, ay + 22)], const Color(0xFF12051F));
@@ -881,7 +892,6 @@ class _MapPainter extends CustomPainter {
     _rect(c, o.dx - 3, o.dy + 8, 6, 11, const Color(0xFF3A2200));
   }
 
-  // ---------- mash'alalar ----------
   void _torches(Canvas c, Offset o, int i) {
     final t = time.value;
     for (final side in [-1, 1]) {
@@ -889,16 +899,13 @@ class _MapPainter extends CustomPainter {
       final ty = o.dy;
       final ph = i * 2.0 + side;
       final f = sin(t * 11 + ph) * 0.5 + sin(t * 17.3 + ph * 1.7) * 0.5;
-      // yorug'lik
       c.drawCircle(
         Offset(tx, ty - 34),
         20 + f * 2,
         Paint()..color = Color.fromRGBO(255, 150, 50, 0.16 + 0.05 * f),
       );
-      // tayoq va kosa
       _rect(c, tx - 2, ty - 24, 4, 24, const Color(0xFF7A4A24));
       _rect(c, tx - 6, ty - 30, 12, 7, const Color(0xFF4A2A14));
-      // olov
       final fh = 15 + f * 4;
       _rect(c, tx - 5, ty - 30 - fh, 10, fh, const Color(0xFFF97316));
       _rect(c, tx - 3, ty - 30 - fh * 0.78, 6, fh * 0.78, const Color(0xFFFBBF24));
@@ -907,7 +914,6 @@ class _MapPainter extends CustomPainter {
     }
   }
 
-  // ---------- raqam belgisi ----------
   void _badge(Canvas c, Offset o, int z) {
     final on = isUnlocked(z);
     final done = z < completedBelow;

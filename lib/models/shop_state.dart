@@ -97,7 +97,7 @@ class ShopState extends ChangeNotifier {
   }
 
   /// Zonani coin bilan ochish. Muvaffaqiyatli bo'lsa true qaytaradi.
-  bool unlockZoneWithCoins(int zone) {
+  bool unlockZoneWithCoins(int zone, int price) {
     if (zone <= 1 || _unlockedByCoins.contains(zone)) return true;
     final price = kZonePrices[zone];
     if (price == null) return false;
