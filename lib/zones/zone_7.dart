@@ -83,7 +83,8 @@ class Zone7Controller extends ZoneBase {
   static const double _dropEndX = 1380;
   static const double _dropW = 430;
 
-  static const double _rightFloorDropDelay = 0.5;
+  // ✅ 0.30 sekunddan keyin majburiy yer yo'qoladi
+  static const double _rightFloorDropDelay = 0.30;
   static const double _rightFloorDropTime = 2.0;
 
   static const double _doorX = 1380;
@@ -378,7 +379,6 @@ class Zone7Controller extends ZoneBase {
     }
 
     // ===== 3. USER YERGA TUSHDI → YASHIK CHIQADI =====
-    // (landedNow shart emas — p.grounded bilan bir marta ishga tushadi)
     if (!_boxSpawned && _pitDropped && _wallSpawned && p.grounded) {
       _boxSpawned = true;
       _boxRising = true;
@@ -561,9 +561,7 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 5. ZINAPOYA — user JARLIKDAN O'NGDA va YERDA turgan bo'lsa =====
-    // ✅ landedNow YO'Q — p.grounded ishlatiladi (qotirishdan keyin ham ishlaydi)
-    // ✅ Katta devor allaqachon yo'qolgan bo'lishi shart
+    // ===== 5. ZINAPOYA =====
     if (!_stairsSpawned &&
         _bigWallSpawned &&
         !_bigWall.visible &&
@@ -586,7 +584,7 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 6. TIKANLAR — ZINAPOYA TO'LIQ CHIQQANDAN KEYIN =====
+    // ===== 6. TIKANLAR =====
     const stairsFullTime = _stairDelay * _stairCount + 0.3;
     if (_stairsSpawned &&
         !_spikesSpawned &&
@@ -674,19 +672,22 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 9. 5-POG'ONAGA CHIQQACH → YER YO'QOLADI =====
-    const topStairX = _stairX + 4 * _stairW;
+    // ===== 9. 5-POG'ONAGA CHIQQACH → YER YO'QOLADI (0.30s majburiy) =====
+    // ✅ User 5-pog'ona yoki undan yuqoriga chiqishi bilan trigger bo'ladi
+    // ✅ 0.30s dan keyin MAJBURIY _dropFloor.visible = false
+    const topStairX = _stairX + 4 * _stairW; // 5-pog'ona boshi
     const topStairRight = topStairX + _stairW;
     const topStairY = 445 - 5 * _stairH;
 
-    final onTopStair = p.position.x >= topStairX &&
-        p.position.x <= topStairRight &&
-        p.position.y + p.size.y <= topStairY + 5 &&
-        p.position.y + p.size.y >= topStairY - 5;
+    // Trigger: user 5-pog'onaga chiqdi (x >= topStairX) yoki undan yuqoriga
+    // sakradi (y + size.y <= topStairY + 25) — ikki shartdan biri bo'lsa ishlaydi
+    final onTopStair = p.position.x >= topStairX - 10 &&
+        p.position.x <= topStairRight + 10 &&
+        p.position.y + p.size.y <= topStairY + 25;
 
     if (onTopStair && !_userOnTopStair) {
       _userOnTopStair = true;
-      _dropTimer = _rightFloorDropDelay;
+      _dropTimer = _rightFloorDropDelay; // 0.30s
     }
 
     if (_userOnTopStair && !_dropDropped) {
@@ -694,7 +695,7 @@ class Zone7Controller extends ZoneBase {
       if (_dropTimer <= 0) {
         _dropDropped = true;
         _dropFloor.visible = false;
-        _safeBanner('Zinapoyadan eshikkacha yer yo\'qoldi! 2 soniya...');
+        _safeBanner('Yer yo\'qoldi! 2 soniya...');
         Future.delayed(
           Duration(milliseconds: (_rightFloorDropTime * 1000).round()),
           () {
