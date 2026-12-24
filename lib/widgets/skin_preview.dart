@@ -71,6 +71,7 @@ class _SkinPreviewState extends State<SkinPreview>
                   clock: t,
                   phone: phone,
                 ),
+                // MUHIM: shaffof fon — CustomPaint hech narsa chizmaydi
               );
             },
           ),

@@ -67,7 +67,7 @@ class _AppRouterState extends State<AppRouter> {
   void _onZoneFinished() {
     if (!mounted) return;
     setState(() {
-      if (zone < 5) {
+      if (zone < 7) {
         unlockedZones = max(unlockedZones, zone + 1);
       }
       showWinOverlay = true;
@@ -170,7 +170,7 @@ class _AppRouterState extends State<AppRouter> {
                   screen = ScreenType.hub;
                 });
               },
-              onNext: zone < 5 ? () => startZone(zone + 1) : null,
+              onNext: zone < 7 ? () => startZone(zone + 1) : null,
               onRetry: () => startZone(zone),
               onMenu: () => setState(() {
                 showWinOverlay = false;

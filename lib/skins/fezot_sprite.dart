@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'pixel_sprite.dart';
 
 /// Fezot — rasmdagi (UPG xudi) personajning aynan o'zi, piksel ma'lumot sifatida kod ichida.
 class FezotSprite {
@@ -31,11 +31,11 @@ class FezotSprite {
   ];
 
   static const List<String> _data = [
-    '....................4444444444a........................',
-    '................444444444444444222c....................',
+    '....................4444444444.........................',
+    '................444444444444444222.....................',
     '...............24444222222222224444....................',
-    '.............e42222222222222299992244m.................',
-    '...........1ae422222222222222999922444n................',
+    '.............e42222222222222299992244..................',
+    '.............e422222222222222999922444n................',
     '..........q2e222222292222222222222nnn444...............',
     '.........e442222222992922229299n2nnnnn424..............',
     '.........e42222229999n92222999nnnn99nn9242.............',
@@ -61,12 +61,12 @@ class FezotSprite {
     '......44djdiig33ppggggg88g888dggggii8ggggee............',
     '......44dgpijp33ppggg88ggggggdfdd2higgg88ee............',
     '.......b44ppppl33pg8gggggggg3llll6l3gg888ee............',
-    '.......1ee9ppnd333p88ggggg3l3l883g33lggg3ee............',
+    '........ee9ppnd333p88ggggg3l3l883g33lggg3ee............',
     '.........44444nd333gggggg33lhiiiiinllggg6ee............',
-    '........c44nk44d3l33333gg33g38gpppf83gg44m.............',
+    '.........44nk44d3l33333gg33g38gpppf83gg44..............',
     '.......240aaa44666lll338833ggg3ffggg333442.............',
     '.......240c1k2e44666l3lpp333g33333336leee4n............',
-    '......5e451111a4e2666ll33ll3333333336644542............',
+    '.......e451111a4e2666ll33ll3333333336644542............',
     '......44ammo1111m4e466666ff6l3f3f66f44411444...........',
     '......4455o11111110m444iffff66fffh4e45o1oo44...........',
     '......4454441111111144024f222222224411115c44...........',
@@ -128,12 +128,12 @@ class FezotSprite {
     '.......2444oo11ee49994e...e42222444o111o442............',
     '.......24ee55k1k444444e....e4444ee270c00e44n...........',
     '......4444c515mk1ce444.....e4224oooc7ao5a4444e.........',
-    '.....1e4111110011aaa4e.....eeammc111775111144e2........',
+    '......e4111110011aaa4e.....eeammc111775111144e2........',
     '....44111111111c11mm4e.....eekm55mo151111111cee........',
     '....e4e111111115m1574e.....eekkkkaomc1111111c4e........',
     '....e4e5mm55555mm7km4e.....ee55caaaa555mmammaee........',
     '....e4e51111111154444e.....e44444451111111115ee........',
-    '....444444444444e4444c.....o4444444ee4442224444........',
+    '....444444444444e4444.......4444444ee4442224444........',
     '......e444444444e2................444444444444.........',
   ];
 
@@ -154,9 +154,7 @@ class FezotSprite {
         bytes[o + 3] = 0xFF;
       }
     }
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(bytes, cols, rows, ui.PixelFormat.rgba8888, (ui.Image im) => done.complete(im));
-    image = await done.future;
+    image = await PixelSprite.decodeSharp(bytes, cols, rows);
   }
 
   /// Fezotni [size] ichiga (bo'yiga moslab, o'rtada) chizadi.
@@ -212,10 +210,12 @@ class FezotSprite {
       ..filterQuality = FilterQuality.none
       ..color = Color.fromRGBO(255, 255, 255, op);
 
+    const u = PixelSprite.up * 1.0; // manba rasm kattalashtirilgan
+
     void part(int c0, int r0, int c1, int r1, double dx, double dy) {
       canvas.drawImageRect(
         img,
-        Rect.fromLTRB(c0.toDouble(), r0.toDouble(), c1.toDouble(), r1.toDouble()),
+        Rect.fromLTRB(c0 * u, r0 * u, c1 * u, r1 * u),
         Rect.fromLTWH(x0 + (c0 + dx) * s, (r0 + dy) * s, (c1 - c0) * s, (r1 - r0) * s),
         paint,
       );
@@ -241,7 +241,7 @@ class FezotSprite {
         final srcT = legSrcTop + i * bh;
         canvas.drawImageRect(
           img,
-          Rect.fromLTRB(c0.toDouble(), srcT.toDouble(), c1.toDouble(), (srcT + bh).toDouble()),
+          Rect.fromLTRB(c0 * u, srcT * u, c1 * u, (srcT + bh) * u),
           Rect.fromLTWH(
             x0 + (c0 + p * f) * s,
             (legSrcTop + i * bh * k) * s,
@@ -300,7 +300,7 @@ class FezotSprite {
       canvas.scale(-1, 1);
       canvas.drawImageRect(
         img,
-        Rect.fromLTRB(txtL.toDouble(), txtT.toDouble(), txtR.toDouble(), txtB.toDouble()),
+        Rect.fromLTRB(txtL * u, txtT * u, txtR * u, txtB * u),
         Rect.fromCenter(center: Offset.zero, width: dst.width, height: dst.height),
         paint,
       );

@@ -5,7 +5,6 @@ import '../game/blocks.dart';
 import '../game/entities.dart';
 import 'zone_base.dart';
 
-/// Uchburchak tikan (6-zonadagi bilan bir xil)
 class PixelSpike extends PositionComponent {
   PixelSpike({required super.position, required super.size});
 
@@ -29,17 +28,16 @@ class PixelSpike extends PositionComponent {
   }
 }
 
-/// Zona 5 tugmasi
 class Zone5Button extends PositionComponent {
   final double centerX;
   bool pressed = false;
 
   Zone5Button({required this.centerX, required double groundY})
-    : super(
-        position: Vector2(centerX - 12, groundY - 9),
-        size: Vector2(24, 9),
-        priority: 10,
-      );
+      : super(
+          position: Vector2(centerX - 12, groundY - 9),
+          size: Vector2(24, 9),
+          priority: 10,
+        );
 
   @override
   void render(Canvas canvas) {
@@ -55,7 +53,6 @@ class Zone5Button extends PositionComponent {
   }
 }
 
-/// ZONA 5
 class Zone5Controller extends ZoneBase {
   Zone5Controller(super.game);
 
@@ -222,8 +219,7 @@ class Zone5Controller extends ZoneBase {
     final top = game.groundY - _boxHeight;
 
     for (final (x, width) in _boxAreas) {
-      final overlaps =
-          p.position.x + p.size.x * 0.75 > x &&
+      final overlaps = p.position.x + p.size.x * 0.75 > x &&
           p.position.x + p.size.x * 0.25 < x + width;
       if (!overlaps) continue;
 

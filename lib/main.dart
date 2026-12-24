@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'skins/sprites.dart';
 import 'skins/entry_screen.dart';
 import 'app/app.dart';
+import 'screens/hub_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,5 +14,6 @@ Future<void> main() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await loadAllSprites();
   await EntryScreen.preload();
+  await HubScreen.preload();
   runApp(const PixelDevilApp());
 }

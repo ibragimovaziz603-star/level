@@ -66,15 +66,40 @@ class PixelSprite {
       }
     }
 
+    image = await decodeSharp(bytes, cols, rows);
+  }
+
+  /// Rasm shu marta kattalashtirib saqlanadi (manba koordinatalari ham).
+  static const int up = 2;
+
+  /// Scale2x: zinapoyasimon chetlarni tekislab, xiralashtirmasdan
+  /// ikki barobar tiniqroq rasm yasaydi.
+  static Future<ui.Image> decodeSharp(Uint8List src, int w, int h) {
+    final s = src.buffer.asUint32List();
+    final d = Uint32List(w * h * 4);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        final p = s[y * w + x];
+        final a = y > 0 ? s[(y - 1) * w + x] : p; // tepa
+        final b = x < w - 1 ? s[y * w + x + 1] : p; // o'ng
+        final c = x > 0 ? s[y * w + x - 1] : p; // chap
+        final e = y < h - 1 ? s[(y + 1) * w + x] : p; // past
+        final o = y * 2 * w * 2 + x * 2;
+        d[o] = (c == a && c != e && a != b) ? a : p;
+        d[o + 1] = (a == b && a != c && b != e) ? b : p;
+        d[o + w * 2] = (e == c && e != b && c != a) ? c : p;
+        d[o + w * 2 + 1] = (b == e && b != a && e != c) ? e : p;
+      }
+    }
     final done = Completer<ui.Image>();
     ui.decodeImageFromPixels(
-      bytes,
-      cols,
-      rows,
+      d.buffer.asUint8List(),
+      w * up,
+      h * up,
       ui.PixelFormat.rgba8888,
-      (ui.Image im) => done.complete(im),
+      done.complete,
     );
-    image = await done.future;
+    return done.future;
   }
 
   void paint(
@@ -120,6 +145,15 @@ class PixelSprite {
       bob = sin(clock * 2.2) * 0.45;
     }
 
+    final k = rows / 105; // katta spritelarda qadam ham mos kattalashadi
+    bob *= k;
+    liftA *= k;
+    liftB *= k;
+    pA *= k;
+    pB *= k;
+    armLy *= k;
+    armRy *= k;
+
     final paint = Paint()
       ..isAntiAlias = false
       ..filterQuality = FilterQuality.none
@@ -129,10 +163,10 @@ class PixelSprite {
       canvas.drawImageRect(
         img,
         Rect.fromLTRB(
-          c0.toDouble(),
-          r0.toDouble(),
-          c1.toDouble(),
-          r1.toDouble(),
+          c0 * up.toDouble(),
+          r0 * up.toDouble(),
+          c1 * up.toDouble(),
+          r1 * up.toDouble(),
         ),
         Rect.fromLTWH(
           x0 + (c0 + dx) * s,
@@ -146,25 +180,25 @@ class PixelSprite {
 
     void leg(int c0, int c1, double lift, double p) {
       const n = 7;
-      const bh = 5;
+      final bh = (rows - legSrcTop) / n;
       final total = (rows - legSrcTop).toDouble();
-      final k = (total - lift) / total;
+      final squash = (total - lift) / total;
       for (int i = 0; i < n; i++) {
         final f = pow((i + 0.5) / n, 1.5).toDouble();
         final srcT = legSrcTop + i * bh;
         canvas.drawImageRect(
           img,
           Rect.fromLTRB(
-            c0.toDouble(),
-            srcT.toDouble(),
-            c1.toDouble(),
-            (srcT + bh).toDouble(),
+            c0 * up.toDouble(),
+            srcT * up,
+            c1 * up.toDouble(),
+            (srcT + bh) * up,
           ),
           Rect.fromLTWH(
             x0 + (c0 + p * f) * s,
-            (legSrcTop + i * bh * k) * s,
+            (legSrcTop + i * bh * squash) * s,
             (c1 - c0) * s,
-            bh * k * s + (i < n - 1 ? 0.7 : 0.0),
+            bh * squash * s + (i < n - 1 ? 0.7 : 0.0),
           ),
           paint,
         );
