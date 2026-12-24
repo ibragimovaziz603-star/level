@@ -33,14 +33,14 @@ const List<Ability> kAbilities = [
   ),
 ];
 
-/// Zonalarni coin bilan ochish narxlari (1-zona bepul)
 const Map<int, int> kZonePrices = {
   2: 10,
   3: 25,
   4: 30,
   5: 50,
   6: 100,
-  7: 150,   // ← yangi
+  7: 150,
+  8: 200,
 };
 
 class ShopState extends ChangeNotifier {
@@ -55,9 +55,6 @@ class ShopState extends ChangeNotifier {
 
   bool has(String id) => countOf(id) > 0;
 
-  /// Zona ochiqmi?
-  /// 1-zona doim ochiq.
-  /// Coin bilan ochilgan yoki oldingi zona tugatilgan bo'lsa ochiq.
   bool isZoneUnlocked(int z) {
     if (z <= 1) return true;
     if (_unlockedByCoins.contains(z)) return true;
@@ -65,10 +62,8 @@ class ShopState extends ChangeNotifier {
     return false;
   }
 
-  /// Zona tugatilganmi?
   bool isZoneCompleted(int z) => _completedZones.contains(z);
 
-  /// Zona tugatilganda chaqiriladi (keyingi zonani ochadi)
   void completeZone(int z) {
     if (_completedZones.add(z)) {
       notifyListeners();
@@ -96,11 +91,9 @@ class ShopState extends ChangeNotifier {
     return true;
   }
 
-  /// Zonani coin bilan ochish. Muvaffaqiyatli bo'lsa true qaytaradi.
   bool unlockZoneWithCoins(int zone, int price) {
     if (zone <= 1 || _unlockedByCoins.contains(zone)) return true;
-    final price = kZonePrices[zone];
-    if (price == null) return false;
+    if (price <= 0) return false;
     if (_coins < price) return false;
     _coins -= price;
     _unlockedByCoins.add(zone);

@@ -79,10 +79,9 @@ class Zone7Controller extends ZoneBase {
   static const double _stairSpikeDelay = 0.25;
 
   // ===== 6-TUZOQ: YER YO'QOLISHI =====
-  // Zinapoyaning o'ng chetidan (950) eshikning chap burchagigacha (1380)
-  static const double _dropStartX = 950;     // zinapoyaning o'ng cheti
-  static const double _dropEndX = 1380;      // eshikning chap burchagi
-  static const double _dropW = 430;          // 1380 - 950
+  static const double _dropStartX = 950;
+  static const double _dropEndX = 1380;
+  static const double _dropW = 430;
 
   static const double _rightFloorDropDelay = 0.5;
   static const double _rightFloorDropTime = 2.0;
@@ -93,7 +92,7 @@ class Zone7Controller extends ZoneBase {
   late FloorBlock _floorLeft;
   late FloorBlock _pitFloor;
   late FloorBlock _floorRight;
-  late FloorBlock _dropFloor;    // yo'qoladigan qism
+  late FloorBlock _dropFloor;
   late FloorBlock _wall;
   late FloorBlock _box;
   late FloorBlock _bigWall;
@@ -109,9 +108,6 @@ class Zone7Controller extends ZoneBase {
   bool _wallShownBanner = false;
   bool _wallGoneBanner = false;
   double _wallTimer = 0;
-  bool _wasJumping = false;
-
-  bool _wasGrounded = true;
 
   bool _boxSpawned = false;
   bool _boxRising = false;
@@ -134,9 +130,6 @@ class Zone7Controller extends ZoneBase {
   bool _stairsSpawned = false;
   double _stairsTimer = 0;
 
-  // Tikanlar
-  bool _userOverPit = false;
-  double _spikeWaitTimer = 0;
   bool _spikesSpawned = false;
   double _spikesTimer = 0;
   bool _extraSpikesSpawned = false;
@@ -145,7 +138,6 @@ class Zone7Controller extends ZoneBase {
   bool _stairSpikesSpawned = false;
   double _stairSpikesTimer = 0;
 
-  // Yer yo'qolishi
   bool _userOnTopStair = false;
   double _dropTimer = 0;
   bool _dropDropped = false;
@@ -154,7 +146,12 @@ class Zone7Controller extends ZoneBase {
   bool get canFinish => true;
 
   void _safeBanner(String msg) {
-    Future.microtask(() => game.onBanner?.call(msg));
+    if (game.finished || game.enteringDoor) return;
+    Future.microtask(() {
+      if (!game.finished && !game.enteringDoor) {
+        game.onBanner?.call(msg);
+      }
+    });
   }
 
   @override
@@ -178,13 +175,8 @@ class Zone7Controller extends ZoneBase {
     _floorLeft = mk(0, _pitX);
     _pitFloor = mk(_pitX, _pitW);
 
-    // Asosiy o'ng yer — zinapoyaning chap chetigacha
     _floorRight = mk(_pitX + _pitW, _dropStartX - (_pitX + _pitW));
-
-    // Yo'qoladigan qism — zinapoyaning o'ng chetidan eshikkacha
     _dropFloor = mk(_dropStartX, _dropW);
-
-    // Eshikning tagidagi yer (doimiy) — 1380 dan 2400 gacha
     mk(_dropEndX, 2400 - _dropEndX);
 
     _wall = FloorBlock(
@@ -229,7 +221,6 @@ class Zone7Controller extends ZoneBase {
     game.blocks.add(_bigWall);
     game.add(_bigWall);
 
-    // Zinapoya
     for (int i = 0; i < _stairCount; i++) {
       final stair = FloorBlock(
         baseX: _stairX + i * _stairW,
@@ -245,7 +236,6 @@ class Zone7Controller extends ZoneBase {
       game.add(stair);
     }
 
-    // Tikanlar — yerdan
     final totalSpikes = ((_stairX - _spikeStartX) / _spikeW).floor();
     for (int i = 0; i < totalSpikes; i++) {
       final spike = TriangleSpike(
@@ -261,7 +251,6 @@ class Zone7Controller extends ZoneBase {
       game.add(spike);
     }
 
-    // Zinapoya tikanlari — 4 ta
     for (int i = 0; i < _stairSpikeCount; i++) {
       final sx = _stairX + i * _stairW + _stairW / 2 - _spikeW / 2;
       final sy = gy - (i + 1) * _stairH - _spikeH;
@@ -281,7 +270,6 @@ class Zone7Controller extends ZoneBase {
     game.add(game.finishDoor);
 
     game.maxPlayerX = 1430;
-    _wasGrounded = true;
   }
 
   @override
@@ -295,8 +283,6 @@ class Zone7Controller extends ZoneBase {
     _wallShownBanner = false;
     _wallGoneBanner = false;
     _wallTimer = 0;
-    _wasJumping = false;
-    _wasGrounded = true;
 
     _boxSpawned = false;
     _boxRising = false;
@@ -313,8 +299,6 @@ class Zone7Controller extends ZoneBase {
     _stairsSpawned = false;
     _stairsTimer = 0;
 
-    _userOverPit = false;
-    _spikeWaitTimer = 0;
     _spikesSpawned = false;
     _spikesTimer = 0;
     _extraSpikesSpawned = false;
@@ -360,9 +344,7 @@ class Zone7Controller extends ZoneBase {
     if (game.finished || game.enteringDoor) return;
 
     final p = game.player;
-
-    final landedNow = p.grounded && !_wasGrounded;
-    _wasGrounded = p.grounded;
+    final isFrozen = game.frozen;
 
     // ===== 1. USER YURADI → YER YO'QOLADI =====
     if (!_pitDropped && p.position.x >= _pitX - 30) {
@@ -371,13 +353,11 @@ class Zone7Controller extends ZoneBase {
       _safeBanner('Yer yo\'qoldi! Sakrang!');
     }
 
-    // ===== 2. USER SAKRAYDI → 0.35s → DEVOR CHIQADI =====
-    final isJumping = p.vy < -50;
-    if (isJumping && !_wasJumping && _pitDropped && !_wallSpawned) {
+    // ===== 2. 1-DEVOR — MAJBURIY =====
+    if (_pitDropped && !_wallSpawned && p.vy < 0) {
       _wallSpawned = true;
       _wallTimer = _wallDelay;
     }
-    _wasJumping = isJumping;
 
     if (_wallSpawned) {
       _wallTimer -= dt;
@@ -398,7 +378,8 @@ class Zone7Controller extends ZoneBase {
     }
 
     // ===== 3. USER YERGA TUSHDI → YASHIK CHIQADI =====
-    if (!_boxSpawned && _pitDropped && _wallSpawned && landedNow) {
+    // (landedNow shart emas — p.grounded bilan bir marta ishga tushadi)
+    if (!_boxSpawned && _pitDropped && _wallSpawned && p.grounded) {
       _boxSpawned = true;
       _boxRising = true;
       _boxRiseTimer = 0;
@@ -419,7 +400,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== YASHIK SURILISHI =====
     if (_boxSpawned && _boxSliding) {
       final dx = _boxSlideSpeed * dt;
       _box.position.x += dx;
@@ -440,7 +420,7 @@ class Zone7Controller extends ZoneBase {
           pRight > boxLeft &&
           pLeft < boxRight;
 
-      if (onTop) {
+      if (onTop && p.grounded && !isFrozen) {
         p.position.x += dx;
       } else {
         final overlapsY = pBottom > boxTop &&
@@ -509,7 +489,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== KATTA DEVOR SURILISHI =====
     if (_bigWallSpawned && _bigWallSliding) {
       final dx = -_bigWallSlideSpeed * dt;
       _bigWall.position.x += dx;
@@ -533,7 +512,7 @@ class Zone7Controller extends ZoneBase {
           pRight > bwLeft &&
           pLeft < bwRight;
 
-      if (onTop) {
+      if (onTop && p.grounded && !isFrozen) {
         p.position.x += dx;
       } else {
         final overlapsY = pBottom > bwTop &&
@@ -550,7 +529,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== KATTA DEVOR YERGA KIRISH =====
     if (_bigWallSpawned && _bigWallSinking) {
       _bigWallSinkTimer += dt;
       final progress = (_bigWallSinkTimer / _bigWallSinkTime).clamp(0.0, 1.0);
@@ -563,7 +541,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // Katta devor to'qnashuvi
     if (_bigWall.visible && !_bigWallRising && !_bigWallSinking) {
       final bwRect = Rect.fromLTWH(
         _bigWall.position.x,
@@ -584,11 +561,16 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 5. KATTA DEVOR YO'QOLGACH → ZINAPOYA =====
-    if (_bigWallSpawned &&
+    // ===== 5. ZINAPOYA — user JARLIKDAN O'NGDA va YERDA turgan bo'lsa =====
+    // ✅ landedNow YO'Q — p.grounded ishlatiladi (qotirishdan keyin ham ishlaydi)
+    // ✅ Katta devor allaqachon yo'qolgan bo'lishi shart
+    if (!_stairsSpawned &&
+        _bigWallSpawned &&
         !_bigWall.visible &&
-        !_stairsSpawned &&
-        p.position.x > _pitX + _pitW) {
+        !_bigWallSinking &&
+        p.grounded &&
+        !isFrozen &&
+        p.position.x > _pitX + _pitW + 40) {
       _stairsSpawned = true;
       _stairsTimer = 0;
       _safeBanner('Zinapoya chiqdi!');
@@ -604,19 +586,14 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 6. TIKANLAR — user jarlikdan o'tgach 1s =====
-    if (!_userOverPit && p.position.x > _pitX + _pitW) {
-      _userOverPit = true;
-      _spikeWaitTimer = 1.0;
-    }
-
-    if (_userOverPit && !_spikesSpawned) {
-      _spikeWaitTimer -= dt;
-      if (_spikeWaitTimer <= 0) {
-        _spikesSpawned = true;
-        _spikesTimer = 0;
-        _safeBanner('Tikanlar chiqdi!');
-      }
+    // ===== 6. TIKANLAR — ZINAPOYA TO'LIQ CHIQQANDAN KEYIN =====
+    const stairsFullTime = _stairDelay * _stairCount + 0.3;
+    if (_stairsSpawned &&
+        !_spikesSpawned &&
+        _stairsTimer >= stairsFullTime) {
+      _spikesSpawned = true;
+      _spikesTimer = 0;
+      _safeBanner('Tikanlar chiqdi!');
     }
 
     if (_spikesSpawned) {
@@ -629,7 +606,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 7. QO'SHIMCHA TIKANLAR — 0.8s dan keyin =====
     if (_spikesSpawned && !_extraSpikesSpawned) {
       _extraSpikesTimer += dt;
       if (_extraSpikesTimer >= _spikeExtraDelay) {
@@ -649,7 +625,6 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 8. ZINAPOYA TIKANLARI =====
     if (_extraSpikesSpawned && !_stairSpikesSpawned) {
       bool allExtraVisible = true;
       for (final s in _extraSpikes) {
@@ -675,8 +650,8 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== TIKANLAR TO'QNASHUVI =====
-    if (_spikesSpawned) {
+    // ===== TIKANLAR BILAN TO'QNASHUV =====
+    if (_spikesSpawned && !isFrozen) {
       final pRect = Rect.fromLTWH(
         p.position.x + p.size.x * 0.2,
         p.position.y,

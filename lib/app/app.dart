@@ -13,7 +13,6 @@ class PixelDevilApp extends StatelessWidget {
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF0E1428),
         fontFamily: 'monospace',
-        // ===== HAMMA MATN OSTIDAGI CHIZIQNI O'CHIRISH =====
         textTheme: const TextTheme(
           bodyLarge: TextStyle(decoration: TextDecoration.none),
           bodyMedium: TextStyle(decoration: TextDecoration.none),
@@ -31,12 +30,15 @@ class PixelDevilApp extends StatelessWidget {
           labelMedium: TextStyle(decoration: TextDecoration.none),
           labelSmall: TextStyle(decoration: TextDecoration.none),
         ),
-        // ===== Material default chiziqni o'chirish =====
         splashFactory: NoSplash.splashFactory,
         highlightColor: Colors.transparent,
         splashColor: Colors.transparent,
       ),
-      home: const AppRouter(),
+      // BUTUN ILOVA UCHUN BITTA SCAFFOLD — xatoni 100% yo'q qiladi
+      home: const Scaffold(
+        backgroundColor: Color(0xFF0E1428),
+        body: AppRouter(),
+      ),
     );
   }
 }

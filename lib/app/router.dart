@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models/pixel_skin.dart';
 import '../models/shop_state.dart';
@@ -29,7 +28,6 @@ class _AppRouterState extends State<AppRouter> {
   int gameSessionId = 0;
   String? banner;
   bool showWinOverlay = false;
-  int unlockedZones = 1;
   late DevilPixelGame game;
   final ShopState shop = ShopState();
 
@@ -59,26 +57,19 @@ class _AppRouterState extends State<AppRouter> {
       );
 
   void _showBanner(String m) {
-    if (!mounted) return;
-    setState(() => banner = m);
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted && banner == m) setState(() => banner = null);
-    });
+    return;
   }
 
   void _onZoneFinished() {
     if (!mounted) return;
     setState(() {
       shop.completeZone(zone);
-      if (zone < kZoneCount) {
-        unlockedZones = max(unlockedZones, zone + 1);
-      }
       showWinOverlay = true;
     });
   }
 
   void startZone(int z) {
-    final available = z <= unlockedZones || shop.isZoneUnlocked(z);
+    final available = shop.isZoneUnlocked(z);
     if (!available) {
       _showBanner('Bu zona qulflangan! Coin bilan oching yoki oldingi zonani tugating.');
       return;
@@ -107,9 +98,6 @@ class _AppRouterState extends State<AppRouter> {
     }
 
     if (shop.unlockZoneWithCoins(z, price)) {
-      setState(() {
-        unlockedZones = max(unlockedZones, z);
-      });
       _showBanner('ZONA $z ochildi! (-$price 🪙)');
     } else {
       _showBanner('Coin yetarli emas! Kerak: 🪙$price');
@@ -127,79 +115,82 @@ class _AppRouterState extends State<AppRouter> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Stack(
-        children: [
-          if (screen == ScreenType.entry)
-            EntryScreen(
-              subtitle: '',
-              onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
-              onSolo: () => goTo(ScreenType.hub),
-            ),
-          if (screen == ScreenType.hub)
-            HubScreen(
-              skin: skin,
-              onBack: () => goTo(ScreenType.entry),
-              onSkins: () => goTo(ScreenType.skins),
-              onPlay: () => goTo(ScreenType.zones),
-              onShop: () => goTo(ScreenType.shop),
-            ),
-          if (screen == ScreenType.skins)
-            SkinsScreen(
-              skin: skin,
-              onHome: () => goTo(ScreenType.hub),
-              onSelect: setSkin,
-            ),
-          if (screen == ScreenType.zones)
-            ZonesScreen(
-              unlockedZones: unlockedZones,
-              shop: shop,
-              onHome: () => goTo(ScreenType.hub),
-              onStart: startZone,
-              onUnlockWithCoins: unlockZoneWithCoins,
-            ),
-          if (screen == ScreenType.shop)
-            ShopScreen(
-              shop: shop,
-              onHome: () => goTo(ScreenType.hub),
-            ),
-          if (screen == ScreenType.play)
-            PlayScreen(
-              game: game,
-              zone: zone,
-              gameSessionId: gameSessionId,
-              showWinOverlay: showWinOverlay,
-              shop: shop,
-              onZones: () {
-                game.left = false;
-                game.right = false;
-                setState(() {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0E1428),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (screen == ScreenType.entry)
+              EntryScreen(
+                subtitle: '',
+                onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
+                onSolo: () => goTo(ScreenType.hub),
+              ),
+            if (screen == ScreenType.hub)
+              HubScreen(
+                skin: skin,
+                onBack: () => goTo(ScreenType.entry),
+                onSkins: () => goTo(ScreenType.skins),
+                onPlay: () => goTo(ScreenType.zones),
+                onShop: () => goTo(ScreenType.shop),
+              ),
+            if (screen == ScreenType.skins)
+              SkinsScreen(
+                skin: skin,
+                onHome: () => goTo(ScreenType.hub),
+                onSelect: setSkin,
+              ),
+            if (screen == ScreenType.zones)
+              ZonesScreen(
+                unlockedZones: 1,
+                shop: shop,
+                onHome: () => goTo(ScreenType.hub),
+                onStart: startZone,
+                onUnlockWithCoins: unlockZoneWithCoins,
+              ),
+            if (screen == ScreenType.shop)
+              ShopScreen(
+                shop: shop,
+                onHome: () => goTo(ScreenType.hub),
+              ),
+            if (screen == ScreenType.play)
+              PlayScreen(
+                game: game,
+                zone: zone,
+                gameSessionId: gameSessionId,
+                showWinOverlay: showWinOverlay,
+                shop: shop,
+                onZones: () {
+                  game.left = false;
+                  game.right = false;
+                  setState(() {
+                    showWinOverlay = false;
+                    screen = ScreenType.zones;
+                  });
+                },
+                onHome: () {
+                  game.left = false;
+                  game.right = false;
+                  setState(() {
+                    showWinOverlay = false;
+                    screen = ScreenType.hub;
+                  });
+                },
+                onNext: zone < kZoneCount ? () => startZone(zone + 1) : null,
+                onRetry: () => startZone(zone),
+                onMenu: () => setState(() {
                   showWinOverlay = false;
                   screen = ScreenType.zones;
-                });
-              },
-              onHome: () {
-                game.left = false;
-                game.right = false;
-                setState(() {
-                  showWinOverlay = false;
-                  screen = ScreenType.hub;
-                });
-              },
-              onNext: zone < kZoneCount ? () => startZone(zone + 1) : null,
-              onRetry: () => startZone(zone),
-              onMenu: () => setState(() {
-                showWinOverlay = false;
-                screen = ScreenType.zones;
-              }),
-              onShop: () => setState(() {
-                game.left = false;
-                game.right = false;
-                screen = ScreenType.shop;
-              }),
-            ),
-          if (banner != null) BannerOverlay(message: banner!),
-        ],
+                }),
+                onShop: () => setState(() {
+                  game.left = false;
+                  game.right = false;
+                  screen = ScreenType.shop;
+                }),
+              ),
+            if (banner != null) BannerOverlay(message: banner!),
+          ],
+        ),
       ),
     );
   }

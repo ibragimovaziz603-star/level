@@ -41,16 +41,26 @@ class ShopScreen extends StatelessWidget {
                     fontFamily: 'monospace',
                     decoration: TextDecoration.none,
                     shadows: [
-                      Shadow(color: Color(0xFF000000), offset: Offset(2, 2), blurRadius: 0),
+                      Shadow(
+                        color: Color(0xFF000000),
+                        offset: Offset(2, 2),
+                        blurRadius: 0,
+                      ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1A1F35),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFFACC15), width: 2),
+                    border: Border.all(
+                      color: const Color(0xFFFACC15),
+                      width: 2,
+                    ),
                   ),
                   child: Text(
                     '🪙 ${shop.coins}',
@@ -135,21 +145,61 @@ class ShopScreen extends StatelessWidget {
     );
   }
 
+  /// Scaffold talab qilmaydigan xavfsiz toast (Overlay orqali).
   void _toast(BuildContext context, String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontWeight: FontWeight.w900,
-            decoration: TextDecoration.none,
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => Positioned(
+        bottom: 40,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: Center(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1A1F35),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFFFACC15),
+                    width: 2,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0xFF000000),
+                      offset: Offset(4, 4),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: Text(
+                  msg,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFFFACC15),
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        duration: const Duration(milliseconds: 900),
-        backgroundColor: const Color(0xFF1A1F35),
       ),
     );
+
+    overlay.insert(entry);
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (entry.mounted) entry.remove();
+    });
   }
 }
 
@@ -165,9 +215,16 @@ class _Panel extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF141A2E),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF38BDF8).withAlpha(120), width: 2),
+        border: Border.all(
+          color: const Color(0xFF38BDF8).withAlpha(120),
+          width: 2,
+        ),
         boxShadow: const [
-          BoxShadow(color: Color(0xFF000000), offset: Offset(5, 5), blurRadius: 0),
+          BoxShadow(
+            color: Color(0xFF000000),
+            offset: Offset(5, 5),
+            blurRadius: 0,
+          ),
         ],
       ),
       child: Column(
@@ -200,7 +257,11 @@ class _CoinPack extends StatelessWidget {
   final int amount;
   final String price;
   final VoidCallback onTap;
-  const _CoinPack({required this.amount, required this.price, required this.onTap});
+  const _CoinPack({
+    required this.amount,
+    required this.price,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +278,11 @@ class _CoinPack extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.black, width: 2.5),
           boxShadow: const [
-            BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
+            BoxShadow(
+              color: Color(0xFF000000),
+              offset: Offset(4, 4),
+              blurRadius: 0,
+            ),
           ],
         ),
         child: Row(
@@ -285,7 +350,11 @@ class _AbilityCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.black, width: 2.5),
           boxShadow: const [
-            BoxShadow(color: Color(0xFF000000), offset: Offset(4, 4), blurRadius: 0),
+            BoxShadow(
+              color: Color(0xFF000000),
+              offset: Offset(4, 4),
+              blurRadius: 0,
+            ),
           ],
         ),
         child: Row(
@@ -323,7 +392,10 @@ class _AbilityCard extends StatelessWidget {
               children: [
                 if (hasAny)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withAlpha(70),
                       borderRadius: BorderRadius.circular(4),

@@ -19,7 +19,8 @@ class _TreeParticle {
   });
 }
 
-class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasGameReference<DevilPixelGame> {
+class InteractiveMinecraftTree extends PositionComponent
+    with TapCallbacks, HasGameReference<DevilPixelGame> {
   final bool isBirch;
   final double groundY;
   bool broken = false;
@@ -65,7 +66,9 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
         life: 0.75 + _rng.nextDouble() * 0.35,
       ));
     }
-    game.onBanner?.call(isBirch ? 'Qayin daraxti buzildi!' : 'Eman daraxti buzildi!');
+    game.onBanner?.call(
+      isBirch ? 'Qayin daraxti buzildi!' : 'Eman daraxti buzildi!',
+    );
   }
 
   @override
@@ -95,7 +98,14 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
 
     for (final p in _particles) {
       final a = p.life.clamp(0.0, 1.0);
-      _px(canvas, p.x, p.y, p.size, p.size, p.color.withAlpha((a * 255).round()));
+      _px(
+        canvas,
+        p.x,
+        p.y,
+        p.size,
+        p.size,
+        p.color.withAlpha((a * 255).round()),
+      );
     }
 
     if (broken) return;
@@ -107,15 +117,50 @@ class InteractiveMinecraftTree extends PositionComponent with TapCallbacks, HasG
       final y = baseY - i * _u;
       if (isBirch) {
         _px(canvas, trunkX, y, _u, _u, const Color(0xFFF1F5F9));
-        _px(canvas, trunkX + _u * 0.72, y, _u * 0.28, _u, const Color(0xFFCBD5E1));
-        _px(canvas, trunkX + _u * 0.18, y + _u * 0.3, _u * 0.4, _u * 0.16, const Color(0xFF27272A));
+        _px(
+          canvas,
+          trunkX + _u * 0.72,
+          y,
+          _u * 0.28,
+          _u,
+          const Color(0xFFCBD5E1),
+        );
+        _px(
+          canvas,
+          trunkX + _u * 0.18,
+          y + _u * 0.3,
+          _u * 0.4,
+          _u * 0.16,
+          const Color(0xFF27272A),
+        );
         if (i % 2 == 0) {
-          _px(canvas, trunkX + _u * 0.42, y + _u * 0.65, _u * 0.32, _u * 0.16, const Color(0xFF27272A));
+          _px(
+            canvas,
+            trunkX + _u * 0.42,
+            y + _u * 0.65,
+            _u * 0.32,
+            _u * 0.16,
+            const Color(0xFF27272A),
+          );
         }
       } else {
         _px(canvas, trunkX, y, _u, _u, const Color(0xFF744F2E));
-        _px(canvas, trunkX + _u * 0.7, y, _u * 0.3, _u, const Color(0xFF52351C));
-        _px(canvas, trunkX + _u * 0.22, y + _u * 0.15, _u * 0.18, _u * 0.7, const Color(0xFF5A3B20));
+        _px(
+          canvas,
+          trunkX + _u * 0.7,
+          y,
+          _u * 0.3,
+          _u,
+          const Color(0xFF52351C),
+        );
+        _px(
+          canvas,
+          trunkX + _u * 0.22,
+          y + _u * 0.15,
+          _u * 0.18,
+          _u * 0.7,
+          const Color(0xFF5A3B20),
+        );
       }
     }
 
@@ -155,7 +200,12 @@ class MinecraftSceneryComponent extends PositionComponent {
     canvas.drawRect(Rect.fromLTWH(x, y, w, h), Paint()..color = color);
   }
 
-  void _drawGrassTuft(Canvas canvas, double x, double baseY, {bool withFlower = false}) {
+  void _drawGrassTuft(
+    Canvas canvas,
+    double x,
+    double baseY, {
+    bool withFlower = false,
+  }) {
     const g1 = Color(0xFF4B7C2A);
     const g2 = Color(0xFF689F38);
     _px(canvas, x, baseY - 8, 3, 8, g1);
@@ -169,7 +219,16 @@ class MinecraftSceneryComponent extends PositionComponent {
   @override
   void render(Canvas canvas) {
     super.render(canvas);
-    for (final gx in [120.0, 290.0, 410.0, 520.0, 650.0, 790.0, 950.0, 1120.0]) {
+    for (final gx in [
+      120.0,
+      290.0,
+      410.0,
+      520.0,
+      650.0,
+      790.0,
+      950.0,
+      1120.0,
+    ]) {
       _drawGrassTuft(canvas, gx, groundY, withFlower: gx == 410.0 || gx == 790.0);
     }
   }
@@ -221,13 +280,20 @@ class MysteryBox extends PositionComponent {
   void render(Canvas canvas) {
     super.render(canvas);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size.x, size.y), const Radius.circular(6)),
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.x, size.y),
+        const Radius.circular(6),
+      ),
       Paint()..color = const Color(0xFFF59E0B),
     );
     final tp = TextPainter(
       text: const TextSpan(
         text: '?',
-        style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 20),
+        style: TextStyle(
+          color: Colors.black,
+          fontWeight: FontWeight.w900,
+          fontSize: 20,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -237,6 +303,7 @@ class MysteryBox extends PositionComponent {
 
 class FinishDoorComponent extends PositionComponent {
   bool isOpen = false;
+  bool visible = true; // <-- QO'SHILDI (zone_3.dart xatosi uchun)
   double openProgress = 0.0;
 
   FinishDoorComponent({required super.position, required super.size});
@@ -251,7 +318,9 @@ class FinishDoorComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    if (!visible) return; // <-- QO'SHILDI
     super.render(canvas);
-    PixelDoorPainter(openProgress: openProgress).paint(canvas, Size(size.x, size.y));
+    PixelDoorPainter(openProgress: openProgress)
+        .paint(canvas, Size(size.x, size.y));
   }
 }

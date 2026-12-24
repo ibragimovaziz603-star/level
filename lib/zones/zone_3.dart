@@ -1,73 +1,107 @@
 import 'dart:math';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
-import '../game/devil_game.dart';
 import '../game/blocks.dart';
 import '../game/entities.dart';
-import 'zone_4.dart' show FloorButton;
 import 'zone_base.dart';
+import 'zone_4.dart' show FloorButton;
 
 class Zone3Controller extends ZoneBase {
   Zone3Controller(super.game);
 
   static const Color _bgColor = Color(0xFFF2AC00);
 
-  static const double _doorX = 1120;
-  static const double _doorRestY = 445 - 76;
-  static const double _doorTopY = 45;
+  static const double _doorX = 1120.0;
+  static const double _doorRestY = 445.0 - 76.0;
+  static const double _doorTopY = 45.0;
 
-  static const double _btnX = 300;
-  static const double _btnY = 445;
-  static const double _btnW = 26;
-  static const double _btnH = 18;
+  static const double _btnX = 300.0;
+  static const double _btnY = 445.0;
+  static const double _btnW = 26.0;
+  static const double _btnH = 18.0;
 
-  static const double _pitStartX = 560;
-  static const double _pitW = 90;
+  static const double _pitStartX = 560.0;
+  static const double _pitW = 90.0;
 
   static const double _wallX = _pitStartX + _pitW;
-  static const double _wallW = 50;
-  static const double _wallH = 140;
+  static const double _wallW = 50.0;
+  static const double _wallH = 140.0;
 
-  static const double _kinopkaX = 110;
-  static const double _kinopkaW = 26;
-  static const double _kinopkaH = 10;
+  static const double _kinopkaX = 110.0;
+  static const double _kinopkaW = 26.0;
+  static const double _kinopkaH = 10.0;
 
-  late FloorBlock _floorLeft;
+  // FINAL DEVOR
+  static const double _finalWallW = 60.0;
+  static const double _finalWallH = 180.0;
+  static const double _finalWallLife = 1.5;
+  static const double _finalWallTriggerDist = 90.0;
+  static const double _finalWallOffset = 20.0;
+
+  // ESHIK SURILISHI (o'ngga 120px, to'xtaydi, yo'qolmaydi)
+  static const double _doorSlideDistance = 120.0;
+  static const double _doorSlideSpeed = 260.0;
+
+  // TRAP KINOPKA
+  static const double _trapKinopkaW = 28.0;
+  static const double _trapKinopkaH = 10.0;
+  static const double _trapExplodeDelay = 0.12;
+  static const double _trapDoorTriggerDist = 40.0;
+
   late FloorBlock _pitFloor;
-  late FloorBlock _floorRight;
   late FloorBlock _wall;
+  late FloorBlock _finalWall;
   late ButtonComponent _btn;
   FloorButton? _kinopka;
   double _doorY = _doorRestY;
 
   bool _btnActive = false;
   bool _exploded = false;
-  double _explodeTimer = 0;
+  double _explodeTimer = 0.0;
 
   bool _pitDropped = false;
   bool _wallSpawned = false;
-  double _wallTimer = 0;
+  double _wallTimer = 0.0;
   bool _fallingFromWall = false;
 
   bool _doorRaised = false;
   bool _doorLowered = false;
 
+  bool _finalWallSpawned = false;
+  double _finalWallTimer = 0.0;
+
+  bool _doorReached = false;
+  bool _doorSliding = false;
+  double _doorSlideProgress = 0.0;
+  double _doorBaseX = _doorX;
+  double _doorFinalX = _doorX;
+
+  bool _trapKinopkaShown = false;
+  FloorButton? _trapKinopka;
+  double _trapKinopkaX = 0.0;
+  bool _trapTriggered = false;
+  double _trapExplodeTimer = 0.0;
+
   int deaths = 0;
   String _cause = '';
 
   @override
-  bool get canFinish => _doorLowered && _doorY >= _doorRestY - 5;
-
+  bool get canFinish =>
+      _doorLowered &&
+      _doorY >= _doorRestY - 5.0 &&
+      !_trapTriggered &&
+      !_doorSliding;
+  
   @override
   void load() {
     game.add(RectangleComponent(
-      position: Vector2(0, -500),
-      size: Vector2(2400, 2000),
+      position: Vector2(0.0, -500.0),
+      size: Vector2(2400.0, 2000.0),
       paint: Paint()..color = _bgColor,
       priority: -1000,
     ));
 
-    FloorBlock mk(double x, double w, {double height = 700}) {
+    FloorBlock mk(double x, double w, {double height = 700.0}) {
       final b = FloorBlock(
         baseX: x,
         baseY: game.groundY,
@@ -80,28 +114,39 @@ class Zone3Controller extends ZoneBase {
       return b;
     }
 
-    _floorLeft = mk(0, _pitStartX);
+    mk(0.0, _pitStartX);
     _pitFloor = mk(_pitStartX, _pitW);
-    _floorRight = mk(_pitStartX + _pitW, 2400 - (_pitStartX + _pitW));
+    mk(_pitStartX + _pitW, 2400.0 - (_pitStartX + _pitW));
 
     _wall = mk(_wallX, _wallW, height: _wallH);
     _wall.position.y = game.groundY - _wallH;
     _wall.visible = false;
     game.z3Wall = _wall;
 
+    _finalWall = mk(
+      _btnX + _finalWallOffset,
+      _finalWallW,
+      height: _finalWallH,
+    );
+    _finalWall.position.y = game.groundY - _finalWallH;
+    _finalWall.visible = false;
+
     _btn = ButtonComponent(
-      position: Vector2(_btnX - _btnW / 2, _btnY - _btnH * 0.75),
+      position: Vector2(_btnX - _btnW / 2.0, _btnY - _btnH * 0.75),
       size: Vector2(_btnW, _btnH),
     );
     _btn.visible = false;
     game.add(_btn);
 
-    game.finishDoor = FinishDoorComponent(
+    final door = FinishDoorComponent(
       position: Vector2(_doorX, _doorRestY),
-      size: Vector2(56, 76),
+      size: Vector2(56.0, 76.0),
     );
-    game.add(game.finishDoor);
+    game.finishDoor = door;
+    game.add(door);
     _doorY = _doorRestY;
+    _doorBaseX = _doorX;
+    _doorFinalX = _doorX;
   }
 
   @override
@@ -113,13 +158,13 @@ class Zone3Controller extends ZoneBase {
 
     _btnActive = false;
     _exploded = false;
-    _explodeTimer = 0;
+    _explodeTimer = 0.0;
     _btn.visible = false;
     _btn.resetExplosion();
 
     _pitDropped = false;
     _wallSpawned = false;
-    _wallTimer = 0;
+    _wallTimer = 0.0;
     _fallingFromWall = false;
 
     _wall.visible = false;
@@ -129,12 +174,34 @@ class Zone3Controller extends ZoneBase {
     _doorLowered = false;
     _doorY = _doorRestY;
 
+    _finalWallSpawned = false;
+    _finalWallTimer = 0.0;
+    _finalWall.visible = false;
+    _finalWall.position.y = game.groundY - _finalWallH;
+
     _kinopka?.removeFromParent();
     _kinopka = null;
 
-    game.finishDoor.position = Vector2(_doorX, _doorY);
-    game.finishDoor.isOpen = false;
-    game.finishDoor.openProgress = 0;
+    _doorReached = false;
+    _doorSliding = false;
+    _doorSlideProgress = 0.0;
+    _doorBaseX = _doorX;
+    _doorFinalX = _doorX;
+
+    _trapKinopkaShown = false;
+    _trapKinopka?.removeFromParent();
+    _trapKinopka = null;
+    _trapKinopkaX = 0.0;
+    _trapTriggered = false;
+    _trapExplodeTimer = 0.0;
+
+    final door = game.finishDoor;
+    if (door != null) {
+      door.visible = true;
+      door.position = Vector2(_doorX, _doorY);
+      door.isOpen = false;
+      door.openProgress = 0.0;
+    }
 
     game.onBanner?.call(_deathMessage());
   }
@@ -160,7 +227,7 @@ class Zone3Controller extends ZoneBase {
     if (_kinopka != null) return;
     _kinopka = FloorButton(
       index: 99,
-      centerX: _kinopkaX + _kinopkaW / 2,
+      centerX: _kinopkaX + _kinopkaW / 2.0,
       groundY: game.groundY,
     );
     _kinopka!.revealed = true;
@@ -168,20 +235,47 @@ class Zone3Controller extends ZoneBase {
     game.add(_kinopka!);
   }
 
+  void _showTrapKinopka() {
+    if (_trapKinopkaShown) return;
+    _trapKinopkaShown = true;
+    // Trap kinopka eshikning ESKI joyida (bomba ustida) paydo bo'ladi
+    _trapKinopkaX = _doorBaseX + 28.0;
+    _trapKinopka = FloorButton(
+      index: 100,
+      centerX: _trapKinopkaX,
+      groundY: game.groundY,
+    );
+    _trapKinopka!.revealed = true;
+    _trapKinopka!.reveal = 1.0;
+    game.add(_trapKinopka!);
+  }
+
   @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
 
+    final door = game.finishDoor;
+    if (door == null) return;
+
     final pl = game.player;
     final cx = pl.position.x + pl.size.x * 0.5;
 
+    // Trap portlash taymeri
+    if (_trapTriggered) {
+      _trapExplodeTimer -= dt;
+      if (_trapExplodeTimer <= 0.0) {
+        _die('Bomba portladi!');
+        return;
+      }
+    }
+
     if (_fallingFromWall) {
-      if (pl.position.y > 760) {
+      if (pl.position.y > 760.0) {
         _fallingFromWall = false;
         _die('Devordan yiqildingiz!');
         return;
       }
-      if (pl.grounded && pl.position.y >= game.groundY - pl.size.y - 1) {
+      if (pl.grounded && pl.position.y >= game.groundY - pl.size.y - 1.0) {
         _fallingFromWall = false;
         _die('Devordan yiqildingiz!');
         return;
@@ -189,86 +283,84 @@ class Zone3Controller extends ZoneBase {
       return;
     }
 
-    if (!_btnActive && cx >= 180) {
+    if (!_btnActive && cx >= 180.0) {
       _btnActive = true;
       _btn.visible = true;
-      game.onBanner?.call('Yerdan tugmacha chiqdi!');
     }
 
     if (_btnActive && !_exploded) {
-      final btnRect = Rect.fromLTWH(
-        _btnX - _btnW / 2,
+      final Rect btnRect = Rect.fromLTWH(
+        _btnX - _btnW / 2.0,
         _btnY - _btnH * 0.75,
         _btnW,
         _btnH * 0.75,
       );
-      final pRect = Rect.fromLTWH(
-        pl.position.x + 4,
-        pl.position.y + 4,
-        pl.size.x - 8,
-        pl.size.y - 8,
+      final Rect pRect = Rect.fromLTWH(
+        pl.position.x + 4.0,
+        pl.position.y + 4.0,
+        pl.size.x - 8.0,
+        pl.size.y - 8.0,
       );
       if (pl.grounded && pRect.overlaps(btnRect)) {
         _exploded = true;
         _explodeTimer = 0.10;
         _btn.spawnExplosion();
-        game.onBanner?.call('BOOM! Tug\'ilgan joyingizga qaytdingiz!');
       }
     }
 
     if (_exploded) {
       _explodeTimer -= dt;
-      if (_explodeTimer <= 0) {
+      if (_explodeTimer <= 0.0) {
         _die('Portlash!');
         return;
       }
     }
 
-    final distToPit = _pitStartX - (pl.position.x + pl.size.x);
-    if (!_pitDropped && distToPit <= 5 && distToPit >= -2) {
+    final double distToPit = _pitStartX - (pl.position.x + pl.size.x);
+    if (!_pitDropped && distToPit <= 5.0 && distToPit >= -2.0) {
       _pitDropped = true;
-      _pitFloor.fallVy = 15;
+      _pitFloor.fallVy = 15.0;
       _pitFloor.triggerFallAnim();
-      game.onBanner?.call('Yer tushdi! Sakrang!');
     }
 
-    if (_pitDropped && !_wallSpawned && pl.vy < -50 && cx >= _pitStartX - 40) {
+    if (_pitDropped &&
+        !_wallSpawned &&
+        pl.vy < -50.0 &&
+        cx >= _pitStartX - 40.0) {
       _wallSpawned = true;
       _wall.visible = true;
       _wall.position.y = game.groundY - _wallH;
       _wallTimer = 1.0;
-      game.onBanner?.call('Qora devor chiqdi! 1 soniya...');
     }
 
     if (_wallSpawned && _wall.visible) {
       _wallTimer -= dt;
-      if (_wallTimer <= 0) {
+      if (_wallTimer <= 0.0) {
         _wall.visible = false;
-        game.onBanner?.call('Devor yo\'qoldi! Endi sakrab o\'ting!');
       }
     }
 
     if (_wall.visible && !_wall.falling) {
-      final wallLeft = _wall.position.x;
-      final wallRight = _wall.position.x + _wall.size.x;
-      final playerRight = pl.position.x + pl.size.x;
-      final playerLeft = pl.position.x;
-      final wallTop = _wall.position.y;
-      final playerBottom = pl.position.y + pl.size.y;
+      final double wallLeft = _wall.position.x;
+      final double wallRight = _wall.position.x + _wall.size.x;
+      final double playerRight = pl.position.x + pl.size.x;
+      final double playerLeft = pl.position.x;
+      final double wallTop = _wall.position.y;
+      final double playerBottom = pl.position.y + pl.size.y;
 
-      if (playerRight >= wallLeft - 2 &&
-          playerLeft <= wallRight + 2 &&
-          playerBottom >= wallTop - 4) {
+      if (playerRight >= wallLeft - 2.0 &&
+          playerLeft <= wallRight + 2.0 &&
+          playerBottom >= wallTop - 4.0) {
         _fallingFromWall = true;
         return;
       }
     }
 
-    if (_wall.visible && !_wall.falling && pl.vy < 0) {
-      final wallLeft = _wall.position.x;
-      final wallRight = _wall.position.x + _wall.size.x;
-      final playerRight = pl.position.x + pl.size.x;
-      final playerLeft = pl.position.x;
+    if (_wall.visible && !_wall.falling && pl.vy < 0.0) {
+      final double wallLeft = _wall.position.x;
+      final double wallRight = _wall.position.x + _wall.size.x;
+      final double playerRight = pl.position.x + pl.size.x;
+      final double playerLeft = pl.position.x;
 
       if (playerRight >= wallLeft && playerLeft <= wallRight) {
         _fallingFromWall = true;
@@ -276,43 +368,136 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
-    if (!_doorRaised && !_doorLowered && cx >= _doorX - 150) {
+    if (!_doorRaised && !_doorLowered && cx >= _doorX - 150.0) {
       _doorRaised = true;
       _showKinopka();
-      game.onBanner?.call('Eshik tepaga ko\'tarildi! Tug\'ilgan joyga qaytib kinopkani bosing!');
     }
 
     if (_doorRaised && !_doorLowered) {
-      _doorY = max(_doorTopY, _doorY - 220 * dt);
-      game.finishDoor.position = Vector2(_doorX, _doorY);
+      _doorY = max(_doorTopY, _doorY - 220.0 * dt);
+      door.position = Vector2(_doorBaseX, _doorY);
     }
 
-    if (_doorRaised && !_doorLowered && _kinopka != null && !_kinopka!.pressed) {
-      final kinRect = Rect.fromLTWH(
+    if (_doorRaised &&
+        !_doorLowered &&
+        _kinopka != null &&
+        !_kinopka!.pressed) {
+      final Rect kinRect = Rect.fromLTWH(
         _kinopkaX,
         game.groundY - _kinopkaH,
         _kinopkaW,
         _kinopkaH,
       );
-      final pRect = Rect.fromLTWH(
-        pl.position.x + 4,
-        pl.position.y + 4,
-        pl.size.x - 8,
-        pl.size.y - 8,
+      final Rect pRect = Rect.fromLTWH(
+        pl.position.x + 4.0,
+        pl.position.y + 4.0,
+        pl.size.x - 8.0,
+        pl.size.y - 8.0,
       );
       if (pl.grounded && pRect.overlaps(kinRect)) {
         _doorLowered = true;
         _kinopka!.pressed = true;
-        game.onBanner?.call('Kinopka bosildi! Eshik pastga tushdi!');
       }
     }
 
-    if (_doorLowered) {
-      _doorY = min(_doorRestY, _doorY + 260 * dt);
-      game.finishDoor.position = Vector2(_doorX, _doorY);
+    if (_doorLowered && !_doorReached) {
+      _doorY = min(_doorRestY, _doorY + 260.0 * dt);
+      door.position = Vector2(_doorBaseX, _doorY);
     }
 
-    if (pl.position.y > 760) {
+    if (!_finalWallSpawned &&
+        _doorLowered &&
+        !_exploded &&
+        pl.vy < -50.0 &&
+        cx >= _btnX - _finalWallTriggerDist &&
+        cx <= _btnX + _finalWallTriggerDist &&
+        pl.position.y + pl.size.y < game.groundY - 10.0) {
+      _finalWallSpawned = true;
+      _finalWallTimer = _finalWallLife;
+      _finalWall.visible = true;
+      _finalWall.position.y = game.groundY - _finalWallH;
+    }
+
+    if (_finalWallSpawned && _finalWall.visible) {
+      _finalWallTimer -= dt;
+
+      final double fwLeft = _finalWall.position.x;
+      final double fwRight = fwLeft + _finalWall.size.x;
+      final double fwTop = _finalWall.position.y;
+      final double fwBottom = fwTop + _finalWall.size.y;
+
+      final double pLeft = pl.position.x;
+      final double pRight = pl.position.x + pl.size.x;
+      final double pTop = pl.position.y;
+      final double pBottom = pl.position.y + pl.size.y;
+
+      final bool overlapX = pRight > fwLeft + 2.0 && pLeft < fwRight - 2.0;
+      final bool overlapY = pBottom > fwTop + 2.0 && pTop < fwBottom - 2.0;
+
+      if (overlapX && overlapY) {
+        _die('Katta devorga urildingiz!');
+        return;
+      }
+
+      if (_finalWallTimer <= 0.0) {
+        _finalWall.visible = false;
+      }
+    }
+
+    // Eshikka yetib kelish
+    if (!_doorReached &&
+        _doorLowered &&
+        !_finalWall.visible &&
+        cx >= _doorX - _trapDoorTriggerDist &&
+        cx <= _doorX + 80.0) {
+      _doorReached = true;
+      _doorSliding = true;
+      _doorSlideProgress = 0.0;
+      _doorBaseX = door.position.x;
+      _doorFinalX = _doorBaseX + _doorSlideDistance;
+    }
+
+    // Eshik o'ngga surilishi (yo'qolmaydi, to'xtaydi)
+    if (_doorSliding) {
+      _doorSlideProgress += (dt * _doorSlideSpeed / _doorSlideDistance)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final double newX = _doorBaseX + _doorSlideDistance * _doorSlideProgress;
+      door.position = Vector2(newX, _doorY);
+
+      if (_doorSlideProgress >= 0.5 && !_trapKinopkaShown) {
+        _showTrapKinopka();
+      }
+
+      if (_doorSlideProgress >= 1.0) {
+        _doorSliding = false;
+        door.position = Vector2(_doorFinalX, _doorY);
+        // door.visible = true — eshik ko'rinib turadi, yo'qolmaydi!
+      }
+    }
+
+    // Trap kinopka bosilishi (portlash)
+    if (_trapKinopka != null && !_trapTriggered && !_trapKinopka!.pressed) {
+      final Rect tkRect = Rect.fromLTWH(
+        _trapKinopkaX - _trapKinopkaW / 2.0,
+        game.groundY - _trapKinopkaH,
+        _trapKinopkaW,
+        _trapKinopkaH,
+      );
+      final Rect pRect = Rect.fromLTWH(
+        pl.position.x + 4.0,
+        pl.position.y + 4.0,
+        pl.size.x - 8.0,
+        pl.size.y - 8.0,
+      );
+      if (pl.grounded && pRect.overlaps(tkRect)) {
+        _trapTriggered = true;
+        _trapKinopka!.pressed = true;
+        _trapExplodeTimer = _trapExplodeDelay;
+      }
+    }
+
+    if (pl.position.y > 760.0) {
       _die('Chuqurga tushdingiz!');
       return;
     }
@@ -321,7 +506,7 @@ class Zone3Controller extends ZoneBase {
 
 class ButtonComponent extends PositionComponent {
   bool visible = true;
-  double _explodeT = -1;
+  double _explodeT = -1.0;
   final List<_Spark> _sparks = [];
   final Random _rng = Random();
 
@@ -332,15 +517,15 @@ class ButtonComponent extends PositionComponent {
     _explodeT = 0.25;
     _sparks.clear();
     for (int i = 0; i < 30; i++) {
-      final ang = _rng.nextDouble() * pi * 2;
-      final spd = 120 + _rng.nextDouble() * 300;
+      final double ang = _rng.nextDouble() * pi * 2.0;
+      final double spd = 120.0 + _rng.nextDouble() * 300.0;
       _sparks.add(
         _Spark(
-          x: size.x / 2,
-          y: size.y / 2,
+          x: size.x / 2.0,
+          y: size.y / 2.0,
           vx: cos(ang) * spd,
-          vy: sin(ang) * spd - 100,
-          size: 4 + _rng.nextDouble() * 7,
+          vy: sin(ang) * spd - 100.0,
+          size: 4.0 + _rng.nextDouble() * 7.0,
           color: i % 3 == 0
               ? const Color(0xFFF97316)
               : (i % 3 == 1
@@ -353,22 +538,22 @@ class ButtonComponent extends PositionComponent {
   }
 
   void resetExplosion() {
-    _explodeT = -1;
+    _explodeT = -1.0;
     _sparks.clear();
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (_explodeT > 0) {
+    if (_explodeT > 0.0) {
       _explodeT -= dt;
     }
-    for (final s in List<_Spark>.from(_sparks)) {
-      s.vy += 720 * dt;
+    for (final _Spark s in List<_Spark>.from(_sparks)) {
+      s.vy += 720.0 * dt;
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
-      if (s.life <= 0) _sparks.remove(s);
+      if (s.life <= 0.0) _sparks.remove(s);
     }
   }
 
@@ -376,12 +561,12 @@ class ButtonComponent extends PositionComponent {
   void render(Canvas canvas) {
     if (!visible) return;
 
-    if (_explodeT <= 0) {
-      final w = size.x;
-      final h = size.y;
+    if (_explodeT <= 0.0) {
+      final double w = size.x;
+      final double h = size.y;
 
       canvas.drawRect(
-        Rect.fromLTWH(0, h * 0.55, w, h * 0.45),
+        Rect.fromLTWH(0.0, h * 0.55, w, h * 0.45),
         Paint()..color = const Color(0xFF09090B),
       );
       canvas.drawRect(
@@ -398,27 +583,32 @@ class ButtonComponent extends PositionComponent {
       );
     }
 
-    for (final s in _sparks) {
-      final a = s.life.clamp(0.0, 1.0);
+    for (final _Spark s in _sparks) {
+      final double a = s.life.clamp(0.0, 1.0).toDouble();
       canvas.drawRect(
         Rect.fromLTWH(s.x, s.y, s.size, s.size),
         Paint()..color = s.color.withAlpha((a * 255).round()),
       );
     }
 
-    if (_explodeT > 0) {
-      final tp = TextPainter(
+    if (_explodeT > 0.0) {
+      final TextPainter tp = TextPainter(
         text: TextSpan(
           text: 'BOOM!',
           style: TextStyle(
-            color: Color.fromRGBO(220, 38, 38, _explodeT.clamp(0.0, 1.0)),
+            color: Color.fromRGBO(
+              220,
+              38,
+              38,
+              _explodeT.clamp(0.0, 1.0).toDouble(),
+            ),
             fontSize: 24,
             fontWeight: FontWeight.w900,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(size.x / 2 - tp.width / 2, -tp.height - 6));
+      tp.paint(canvas, Offset(size.x / 2.0 - tp.width / 2.0, -tp.height - 6.0));
     }
   }
 }
