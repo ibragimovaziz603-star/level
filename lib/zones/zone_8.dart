@@ -8,12 +8,13 @@ import 'zone_base.dart';
 class _Button extends PositionComponent {
   bool visible = false;
   _Button(double x, double groundY)
-    : super(position: Vector2(x, groundY - 8), size: Vector2(40, 8), priority: 4);
+    : super(position: Vector2(x, groundY - 10), size: Vector2(30, 10), priority: 4);
 
   @override
   void render(Canvas canvas) {
     if (!visible) return;
-    canvas.drawRect(size.toRect(), Paint()..color = const Color(0xFFDC2626));
+    canvas.drawRect(const Rect.fromLTWH(5, 0, 20, 6), Paint()..color = const Color(0xFFDC2626));
+    canvas.drawRect(const Rect.fromLTWH(2, 6, 26, 4), Paint()..color = const Color(0xFF2B1208));
   }
 }
 
@@ -26,7 +27,28 @@ class _Wall extends PositionComponent {
   @override
   void render(Canvas canvas) {
     if (!visible) return;
-    canvas.drawRect(size.toRect(), Paint()..color = const Color(0xFF5A2A0C));
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), Paint()..color = const Color(0xFF050505));
+  }
+}
+
+/// Eshik oldidagi tikanlar
+class _Spikes extends PositionComponent {
+  bool visible = false;
+  _Spikes(double x, double groundY, double width)
+    : super(position: Vector2(x, groundY - 20), size: Vector2(width, 20), priority: 4);
+
+  @override
+  void render(Canvas canvas) {
+    if (!visible) return;
+    final paint = Paint()..color = const Color(0xFF050505);
+    for (var x = 0.0; x + 12 <= size.x; x += 12) {
+      final path = Path()
+        ..moveTo(x, size.y)
+        ..lineTo(x + 6, 0)
+        ..lineTo(x + 12, size.y)
+        ..close();
+      canvas.drawPath(path, paint);
+    }
   }
 }
 
@@ -39,24 +61,29 @@ class Zone8Controller extends ZoneBase {
   static const double _pit2X = 650, _pit2W = 220;
   static const double _platX = 730, _platW = 60, _platUp = 44;
   static const double _doorX = 1000; // boshlang'ich joy
-  static const double _doorX2 = 1130; // surilgan joy
-  static const double _doorEndX = 1200; // oxirida tushadigan joy
+  static const double _doorX2 = 1210; // surilgan joy
   static const double _doorHomeX = 100; // user tug'ilgan joy
   static const double _doorUp = 250;
   static const double _doorSpeed = 900;
   static const double _near = 120;
-  static const double _wallTime = 0.5;
+  static const double _spikeX = 1110, _spikeW = 48;
+  static const double _wallTime = 1.5;
 
   static const Color _sky = Color(0xFFF9B707);
   static const Color _ground = Color(0xFF050505);
 
   late _Button _bomb, _startButton, _oldButton;
   late _Wall _wall;
+  late _Spikes _spikes;
   late RectangleComponent _cover1, _cover2, _plat;
 
   int _phase = 0;
   double _wallLeft = 0;
-  bool _wallUsed = false;
+  bool _usedRight = false, _usedLeft = false;
+  double _prevX = 0;
+  double? _fallX; // user tushayotgan chuqur markazi
+  double _edgeTime = 0; // chuqur ustida turgan vaqt
+  static const double _edgeGrace = 0.18; // sakrab ulgurish uchun
   double? _prevBottom;
   final List<Vector2> _path = []; // eshik yuradigan nuqtalar
 
@@ -89,6 +116,8 @@ class Zone8Controller extends ZoneBase {
       size: Vector2(_platW, 16),
       priority: 4,
     );
+    _spikes = _Spikes(_spikeX, gy, _spikeW);
+    game.add(_spikes);
     game.addAll([_bomb, _startButton, _oldButton, _wall, _plat]);
 
     game.finishDoor = FinishDoorComponent(
@@ -133,7 +162,11 @@ class Zone8Controller extends ZoneBase {
     _phase = 0;
     _path.clear();
     _wallLeft = 0;
-    _wallUsed = false;
+    _usedRight = _usedLeft = false;
+    _prevX = 0;
+    _fallX = null;
+    _edgeTime = 0;
+    _spikes.visible = false;
     _prevBottom = null;
     _bomb.visible = _startButton.visible = _oldButton.visible = false;
     _wall.visible = false;
@@ -145,6 +178,12 @@ class Zone8Controller extends ZoneBase {
   void _die(String message) {
     game.onBanner?.call(message);
     game.respawnPlayer();
+  }
+
+  void _showWall(double x) {
+    _wall.position.x = x;
+    _wall.visible = true;
+    _wallLeft = _wallTime;
   }
 
   /// Eshikni nuqtalar bo'ylab yurgizadi
@@ -197,36 +236,71 @@ class Zone8Controller extends ZoneBase {
 
     // 1. Tugma chiqadi, tagida bomba
     if (cx >= _bombX - 110) _bomb.visible = true;
-    if (_pressed(_bomb, body)) {
+    if (_phase < 5 && _pressed(_bomb, body)) {
       _die('Bomba portladi!');
       return;
     }
 
     // 2. Birinchi chuqur va tayoq
-    if (cx >= _bombX + 70) _cover1.paint = Paint()..color = _sky;
+    if (cx >= _bombX + 70) {
+      _cover1.paint = Paint()..color = _sky;
+    }
     final inAir = body.bottom < gy - 8;
-    if (!_wallUsed && inAir && cx > _pit1X && cx < _pit1X + _pit1W) {
-      _wallUsed = true;
-      _wall.visible = true;
-      _wallLeft = _wallTime;
+    // Borishda o'ng tomonda, qaytishda chap tomonda chiqadi
+    final goingRight = cx > _prevX;
+    final goingLeft = cx < _prevX;
+    _prevX = cx;
+    if (!_wall.visible && inAir && cx > _pit1X && cx < _pit1X + _pit1W) {
+      if (goingRight && !_usedRight) {
+        _usedRight = true;
+        _showWall(_pit1X + _pit1W);
+      } else if (goingLeft && !_usedLeft && _phase >= 2) {
+        _usedLeft = true;
+        _showWall(_pit1X - 16);
+      }
     }
     if (_wall.visible) {
       _wallLeft -= dt;
+      final wallRect = Rect.fromLTWH(_wall.position.x, _wall.position.y, _wall.size.x, _wall.size.y);
       if (_wallLeft <= 0) {
         _wall.visible = false;
-      } else if (body.overlaps(_wall.toRect())) {
-        p.position.x = _wall.position.x - p.size.x * 0.75;
+      } else if (body.overlaps(wallRect)) {
+        _fallX = _pit1X + _pit1W / 2;
       }
     }
-
     // 3. Katta chuqur
     if (cx >= _pit2X - 70) {
       _cover2.paint = Paint()..color = _sky;
-      _plat.paint = Paint()..color = const Color(0xFF5A2A0C);
+      _plat.paint = Paint()..color = _ground;
+    }
+
+    // Chuqur ustida biroz tursa tushadi, ungacha sakrab ulguradi
+    final overPit1 = cx > _pit1X && cx < _pit1X + _pit1W && cx >= _bombX + 70;
+    final overPit2 = cx > _pit2X && cx < _pit2X + _pit2W;
+    if ((body.bottom - gy).abs() <= 4 && (overPit1 || overPit2)) {
+      _edgeTime += dt;
+      if (_edgeTime >= _edgeGrace) {
+        _fallX = overPit1 ? _pit1X + _pit1W / 2 : cx;
+      }
+    } else {
+      _edgeTime = 0;
+    }
+    if (_fallX != null) {
+      p.position.x = _fallX! - p.size.x / 2;
+      p.position.y += 450 * dt;
+      p.grounded = false;
     }
 
     if (body.bottom > gy + 120) {
       _die('Chuqurga tushdingiz!');
+      return;
+    }
+
+    // Surilgan eshikka yaqinlashganda tikan chiqadi
+    if (_phase >= 1 && cx >= _spikeX - 70) _spikes.visible = true;
+    if (_spikes.visible &&
+        body.overlaps(Rect.fromLTWH(_spikeX + 4, gy - 16, _spikeW - 8, 16))) {
+      _die('Tikanga tushdingiz!');
       return;
     }
 
@@ -270,12 +344,15 @@ class Zone8Controller extends ZoneBase {
           _path.add(Vector2(_doorHomeX, highY));
           _phase = 5;
         }
-      case 5: // eski joyda tugma, faqat borganda chiqadi
-        if ((cx - (_doorX2 + 28)).abs() < 110) _oldButton.visible = true;
+      case 5: // endi chapdagi tugma eshikni tushiradi, o'ngdagisi bomba
+        _oldButton.visible = true;
         if (_pressed(_oldButton, body)) {
+          _die('Bomba portladi!');
+          return;
+        }
+        if (_pressed(_bomb, body)) {
           _oldButton.visible = false;
-          door.setValues(_doorEndX, highY);
-          _path.add(Vector2(_doorEndX, _doorY));
+          _path.add(Vector2(_doorHomeX, _doorY));
           _phase = 6;
         }
     }
