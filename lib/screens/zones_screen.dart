@@ -5,16 +5,16 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../models/shop_state.dart';
-import '../game/painters.dart';
 import 'zones_art.dart';
 
 const double _mapW = 1306;
 const double _mapH = 687;
 
-const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422];
+const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312];
 
-const double _zone8X = 1340;
-const double _panShift = 170;
+const double _zone8X = 1320;
+const double _zone9X = 1520;
+const double _panShift = 320;
 
 class ZonesScreen extends StatefulWidget {
   final int unlockedZones;
@@ -47,11 +47,12 @@ class _ZonesScreenState extends State<ZonesScreen>
     'Bosganda tushib ketadigan pol + nayzalar',
     'Barcha tuzoqlar va sovg\'alar birga',
     'Oxirgi va eng qiyin sinov',
-    'Tez orada...',
-    'Yangi sakkizinchi zona',
+    'Chuqurlar, devorlar, zinapoya va tikanlar',
+    'Bomba, chuqurlar, ustun va qochuvchi eshiklar',
+    'Oddiy zona — tuzoqlarsiz, faqat eshikka yuring',
   ];
 
-  final int _count = 8;
+  final int _count = 9;
 
   late final AnimationController _pan = AnimationController(
     vsync: this,
@@ -74,10 +75,6 @@ class _ZonesScreenState extends State<ZonesScreen>
   bool _busy = false;
   ui.Image? _bg;
 
-  /// Zona ochiqligi:
-  /// - 1-zona doim ochiq
-  /// - shop.isZoneUnlocked(z) true bo'lsa ochiq
-  /// - widget.unlockedZones faqat ko'rsatish uchun zaxira
   bool _isUnlocked(int z) {
     if (z == 1) return true;
     if (widget.shop.isZoneUnlocked(z)) return true;
@@ -98,7 +95,12 @@ class _ZonesScreenState extends State<ZonesScreen>
   void initState() {
     super.initState();
     _selected = widget.unlockedZones.clamp(1, _count);
-    if (_selected == 8) _pan.value = 1;
+    // Tanlangan zona 8 yoki 9 bo'lsa, pan mos holatda ochiladi
+    if (_selected == 8) {
+      _pan.value = 0.5;
+    } else if (_selected >= 9) {
+      _pan.value = 1.0;
+    }
 
     _ticker = createTicker((e) {
       _time.value = e.inMicroseconds / 1e6;
@@ -124,9 +126,13 @@ class _ZonesScreenState extends State<ZonesScreen>
 
     setState(() => _selected = z);
 
-    // 8-zona ekrandan tashqarida -> avval o'ngga surib ko'rsatamiz
-    if (z == 8 && _pan.value < 0.6) {
-      _pan.animateTo(1, curve: Curves.easeOut);
+    // 8-zona tanlansa pan 0.5 ga, 9-zona tanlansa 1.0 ga suriladi
+    if (z == 8 && _pan.value < 0.45) {
+      _pan.animateTo(0.5, curve: Curves.easeOut);
+      return;
+    }
+    if (z >= 9 && _pan.value < 0.95) {
+      _pan.animateTo(1.0, curve: Curves.easeOut);
       return;
     }
 
@@ -147,7 +153,14 @@ class _ZonesScreenState extends State<ZonesScreen>
   }
 
   Offset _slab(int i) {
-    final x = i < 7 ? 187.0 + i * (932.0 / 6) : _zone8X;
+    final double x;
+    if (i < 7) {
+      x = 187.0 + i * (932.0 / 6);
+    } else if (i == 7) {
+      x = _zone8X;
+    } else {
+      x = _zone9X;
+    }
     return Offset(x - _pan.value * _panShift, _syPattern[i]);
   }
 
@@ -157,8 +170,22 @@ class _ZonesScreenState extends State<ZonesScreen>
 
   void _dragEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    final open = v < -200 || (v <= 200 && _pan.value > 0.4);
-    _pan.animateTo(open ? 1 : 0, curve: Curves.easeOut);
+    // Pan 3 holatga yopishadi: 0, 0.5, 1.0
+    double target;
+    if (v < -200) {
+      target = _pan.value < 0.5 ? 0.5 : 1.0;
+    } else if (v > 200) {
+      target = _pan.value > 0.5 ? 0.5 : 0.0;
+    } else {
+      if (_pan.value < 0.25) {
+        target = 0.0;
+      } else if (_pan.value < 0.75) {
+        target = 0.5;
+      } else {
+        target = 1.0;
+      }
+    }
+    _pan.animateTo(target, curve: Curves.easeOut);
   }
 
   @override
@@ -833,7 +860,7 @@ class _MapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (var i = 0; i < count - 2; i++) {
+    for (var i = 0; i < count - 3; i++) {
       _chain(
         canvas,
         _float(i),
@@ -843,10 +870,11 @@ class _MapPainter extends CustomPainter {
         isUnlocked(i + 2),
       );
     }
-    for (var i = 0; i < count - 1; i++) {
+    for (var i = 0; i < count - 2; i++) {
       _zone(canvas, i);
     }
-    _lastZone(canvas);
+    _zone8(canvas);
+    _zone9(canvas);
   }
 
   void _zone(Canvas canvas, int i) {
@@ -857,9 +885,36 @@ class _MapPainter extends CustomPainter {
     _badge(canvas, o, i + 1);
   }
 
-  void _lastZone(Canvas canvas) {
+  /// 8-zona: pan 0 -> xira, pan 0.5 -> tiniq
+  void _zone8(Canvas canvas) {
+    final i = count - 2;
+    final t = (pan.value / 0.5).clamp(0.0, 1.0).toDouble();
+    final faded = t < 0.98;
+    if (faded) {
+      final blur = 4.0 * (1 - t);
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..color = Color.fromRGBO(0, 0, 0, 0.45 + 0.55 * t)
+          ..imageFilter = ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+      );
+    }
+    _chain(
+      canvas,
+      _float(i - 1),
+      _float(i),
+      _half(i - 1),
+      _half(i),
+      isUnlocked(i + 1),
+    );
+    _zone(canvas, i);
+    if (faded) canvas.restore();
+  }
+
+  /// 9-zona: pan 0.5 -> xira, pan 1.0 -> tiniq
+  void _zone9(Canvas canvas) {
     final i = count - 1;
-    final t = pan.value.clamp(0.0, 1.0).toDouble();
+    final t = ((pan.value - 0.5) / 0.5).clamp(0.0, 1.0).toDouble();
     final faded = t < 0.98;
     if (faded) {
       final blur = 4.0 * (1 - t);

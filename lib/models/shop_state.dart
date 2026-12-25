@@ -41,6 +41,7 @@ const Map<int, int> kZonePrices = {
   6: 100,
   7: 150,
   8: 200,
+  9: 250,
 };
 
 class ShopState extends ChangeNotifier {

@@ -12,6 +12,8 @@ import '../zones/zone_4.dart';
 import '../zones/zone_5.dart';
 import '../zones/zone_6.dart';
 import '../zones/zone_7.dart';
+import '../zones/zone_8.dart';
+import '../zones/zone_9.dart';
 import 'blocks.dart';
 import 'entities.dart';
 import 'hero.dart';
@@ -103,9 +105,11 @@ class DevilPixelGame extends FlameGame {
   }
 
   void _onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
-    left = keysPressed.contains(LogicalKeyboardKey.keyA) ||
+    left =
+        keysPressed.contains(LogicalKeyboardKey.keyA) ||
         keysPressed.contains(LogicalKeyboardKey.arrowLeft);
-    right = keysPressed.contains(LogicalKeyboardKey.keyD) ||
+    right =
+        keysPressed.contains(LogicalKeyboardKey.keyD) ||
         keysPressed.contains(LogicalKeyboardKey.arrowRight);
 
     if (event is KeyDownEvent &&
@@ -131,6 +135,10 @@ class DevilPixelGame extends FlameGame {
         return Zone6Controller(this);
       case 7:
         return Zone7Controller(this);
+      case 8:
+        return Zone8Controller(this);
+      case 9:
+        return Zone9Controller(this);
       default:
         return Zone1Controller(this);
     }
@@ -140,8 +148,7 @@ class DevilPixelGame extends FlameGame {
     if (footY < groundY - 6 || footY > groundY + 20) return false;
     for (final blk in blocks) {
       if (blk.visible && !blk.falling && blk.size.x > 0) {
-        if (footX >= blk.position.x &&
-            footX <= blk.position.x + blk.size.x) {
+        if (footX >= blk.position.x && footX <= blk.position.x + blk.size.x) {
           return true;
         }
       }
@@ -159,7 +166,8 @@ class DevilPixelGame extends FlameGame {
     for (final t in trees) {
       if (t.broken) continue;
       final r = t.canopyWalkRect;
-      final overX = (centerFoot >= r.left && centerFoot <= r.right) ||
+      final overX =
+          (centerFoot >= r.left && centerFoot <= r.right) ||
           (leftFoot >= r.left && leftFoot <= r.right) ||
           (rightFoot >= r.left && rightFoot <= r.right);
       if (overX && prevBottom <= r.top + 14 && nextBottom >= r.top) {
@@ -213,9 +221,8 @@ class DevilPixelGame extends FlameGame {
     _zoneController?.update(dt);
 
     if (enteringDoor && !finished) {
-      final targetX = finishDoor.position.x +
-          finishDoor.size.x * 0.5 -
-          player.size.x * 0.5;
+      final targetX =
+          finishDoor.position.x + finishDoor.size.x * 0.5 - player.size.x * 0.5;
       player.position.x +=
           (targetX - player.position.x) * (dt * 8.0).clamp(0.0, 1.0);
       player.animTimer += dt * 1.4;

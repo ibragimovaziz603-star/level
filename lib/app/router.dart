@@ -12,7 +12,7 @@ import '../skins/entry_screen.dart';
 
 enum ScreenType { entry, hub, skins, zones, play, shop }
 
-const int kZoneCount = 8;
+const int kZoneCount = 9;
 
 class AppRouter extends StatefulWidget {
   const AppRouter({super.key});
@@ -50,11 +50,11 @@ class _AppRouterState extends State<AppRouter> {
   }
 
   DevilPixelGame _createGame(int z) => DevilPixelGame(
-        skin: skin,
-        zone: z,
-        onBanner: _showBanner,
-        onZoneFinished: _onZoneFinished,
-      );
+    skin: skin,
+    zone: z,
+    onBanner: _showBanner,
+    onZoneFinished: _onZoneFinished,
+  );
 
   void _showBanner(String m) {
     return;
@@ -71,7 +71,9 @@ class _AppRouterState extends State<AppRouter> {
   void startZone(int z) {
     final available = shop.isZoneUnlocked(z);
     if (!available) {
-      _showBanner('Bu zona qulflangan! Coin bilan oching yoki oldingi zonani tugating.');
+      _showBanner(
+        'Bu zona qulflangan! Coin bilan oching yoki oldingi zonani tugating.',
+      );
       return;
     }
     setState(() {
@@ -85,7 +87,7 @@ class _AppRouterState extends State<AppRouter> {
   }
 
   void unlockZoneWithCoins(int z) {
-    final int price = z == 8 ? 200 : (kZonePrices[z] ?? 999999);
+    final int price = kZonePrices[z] ?? 999999;
 
     if (shop.isZoneUnlocked(z)) {
       _showBanner('ZONA $z allaqachon ochilgan!');
@@ -93,7 +95,9 @@ class _AppRouterState extends State<AppRouter> {
     }
 
     if (shop.coins < price) {
-      _showBanner('Coin yetarli emas! Kerak: 🪙$price (Sizda: 🪙${shop.coins})');
+      _showBanner(
+        'Coin yetarli emas! Kerak: 🪙$price (Sizda: 🪙${shop.coins})',
+      );
       return;
     }
 
@@ -123,7 +127,9 @@ class _AppRouterState extends State<AppRouter> {
             if (screen == ScreenType.entry)
               EntryScreen(
                 subtitle: '',
-                onOnline: () => _showBanner('ONLINE rejim tez orada! Hozir SOLO ni bosing.'),
+                onOnline: () => _showBanner(
+                  'ONLINE rejim tez orada! Hozir SOLO ni bosing.',
+                ),
                 onSolo: () => goTo(ScreenType.hub),
               ),
             if (screen == ScreenType.hub)
@@ -149,10 +155,7 @@ class _AppRouterState extends State<AppRouter> {
                 onUnlockWithCoins: unlockZoneWithCoins,
               ),
             if (screen == ScreenType.shop)
-              ShopScreen(
-                shop: shop,
-                onHome: () => goTo(ScreenType.hub),
-              ),
+              ShopScreen(shop: shop, onHome: () => goTo(ScreenType.hub)),
             if (screen == ScreenType.play)
               PlayScreen(
                 game: game,
