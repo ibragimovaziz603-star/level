@@ -10,11 +10,12 @@ import 'zones_art.dart';
 const double _mapW = 1306;
 const double _mapH = 687;
 
-const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312, 400];
+const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312, 400, 300];
 
 const double _zone8X = 1320;
 const double _zone9X = 1520;
 const double _zone10X = 1700;
+const double _zone11X = 1880;
 const double _panShift = 320;
 
 class ZonesScreen extends StatefulWidget {
@@ -52,14 +53,15 @@ class _ZonesScreenState extends State<ZonesScreen>
     'Bomba, chuqurlar, ustun va qochuvchi eshiklar',
     'Oddiy zona — tuzoqlarsiz, faqat eshikka yuring',
     'Qiyin zona: bombalar, qulaydigan yer, uzun to\'siq va qochuvchi eshik',
+    '3 qavatli eng qiyin zona: lava, siljiydigan platformalar va qulaydigan toshlar',
   ];
 
-  final int _count = 10;
+  final int _count = 11;
 
   late final AnimationController _pan = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 350),
-    upperBound: 1.5,
+    upperBound: 2.0,
   );
 
   final ValueNotifier<double> _time = ValueNotifier<double>(0);
@@ -98,13 +100,9 @@ class _ZonesScreenState extends State<ZonesScreen>
   void initState() {
     super.initState();
     _selected = widget.unlockedZones.clamp(1, _count);
-    // Tanlangan zona 8, 9 yoki 10 bo'lsa, pan mos holatda ochiladi
-    if (_selected == 8) {
-      _pan.value = 0.5;
-    } else if (_selected == 9) {
-      _pan.value = 1.0;
-    } else if (_selected >= 10) {
-      _pan.value = 1.5;
+    // Tanlangan zona 8-11 bo'lsa, pan mos holatda ochiladi
+    if (_selected >= 8) {
+      _pan.value = (_selected - 7) * 0.5;
     }
 
     _ticker = createTicker((e) {
@@ -131,18 +129,13 @@ class _ZonesScreenState extends State<ZonesScreen>
 
     setState(() => _selected = z);
 
-    // 8-zona: pan 0.5, 9-zona: 1.0, 10-zona: 1.5
-    if (z == 8 && _pan.value < 0.45) {
-      _pan.animateTo(0.5, curve: Curves.easeOut);
-      return;
-    }
-    if (z == 9 && _pan.value < 0.95) {
-      _pan.animateTo(1.0, curve: Curves.easeOut);
-      return;
-    }
-    if (z >= 10 && _pan.value < 1.45) {
-      _pan.animateTo(1.5, curve: Curves.easeOut);
-      return;
+    // 8-zona: pan 0.5, 9: 1.0, 10: 1.5, 11: 2.0
+    if (z >= 8) {
+      final need = (z - 7) * 0.5;
+      if (_pan.value < need - 0.05) {
+        _pan.animateTo(need, curve: Curves.easeOut);
+        return;
+      }
     }
 
     if (!_isUnlocked(z)) {
@@ -169,8 +162,10 @@ class _ZonesScreenState extends State<ZonesScreen>
       x = _zone8X;
     } else if (i == 8) {
       x = _zone9X;
-    } else {
+    } else if (i == 9) {
       x = _zone10X;
+    } else {
+      x = _zone11X;
     }
     return Offset(x - _pan.value * _panShift, _syPattern[i]);
   }
@@ -181,14 +176,14 @@ class _ZonesScreenState extends State<ZonesScreen>
 
   void _dragEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    // Pan 4 holatga yopishadi: 0, 0.5, 1.0, 1.5
+    // Pan 5 holatga yopishadi: 0, 0.5, 1.0, 1.5, 2.0
     var step = (_pan.value / 0.5).round();
     if (v < -200) {
       step = (_pan.value / 0.5).floor() + 1;
     } else if (v > 200) {
       step = (_pan.value / 0.5).ceil() - 1;
     }
-    final target = step.clamp(0, 3) * 0.5;
+    final target = step.clamp(0, 4) * 0.5;
     _pan.animateTo(target, curve: Curves.easeOut);
   }
 
@@ -878,10 +873,11 @@ class _MapPainter extends CustomPainter {
     for (var i = 0; i < 7; i++) {
       _zone(canvas, i);
     }
-    // 8, 9, 10-zonalar surilganda tiniqlashadi
+    // 8-11 zonalar surilganda tiniqlashadi
     _farZone(canvas, 7, 0.0);
     _farZone(canvas, 8, 0.5);
     _farZone(canvas, 9, 1.0);
+    _farZone(canvas, 10, 1.5);
   }
 
   void _zone(Canvas canvas, int i) {
