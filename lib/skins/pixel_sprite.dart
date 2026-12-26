@@ -42,7 +42,8 @@ class PixelSprite {
     if (image != null) return;
 
     final bytes = Uint8List(cols * rows * 4);
-    const abc = '0123456789abcdefghijklmnopqrstuvwxyz';
+    const abc =
+        '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     for (int r = 0; r < rows; r++) {
       if (r >= data.length) break;
@@ -156,10 +157,12 @@ class PixelSprite {
 
     final paint = Paint()
       ..isAntiAlias = false
-      ..filterQuality = FilterQuality.none
+      // kichik chizilganda (o'yin ichida) silliq kichraytiriladi
+      ..filterQuality = size.height < rows ? FilterQuality.medium : FilterQuality.none
       ..color = Color.fromRGBO(255, 255, 255, op);
 
     void part(int c0, int r0, int c1, int r1, double dx, double dy) {
+      if (c1 <= c0 || r1 <= r0) return;
       canvas.drawImageRect(
         img,
         Rect.fromLTRB(
