@@ -70,15 +70,23 @@ class _Spikes extends PositionComponent {
   }
 }
 
-/// Sakramoqchi bo'lganda chiqib, keyin yo'qoladigan to'siq
+/// Burchakdan sakraganda chiqib, keyin yo'qoladigan to'siq
 class _Wall extends PositionComponent {
+  static const double wallWidth = 24;
+
   double timer = -1;
   bool get up => timer > 0;
 
-  _Wall(double x, double y)
+  /// Chap cheti yer burchagiga tekis
+  _Wall.leftEdge(double edge, double y) : this._(edge, y);
+
+  /// O'ng cheti yer burchagiga tekis
+  _Wall.rightEdge(double edge, double y) : this._(edge - wallWidth, y);
+
+  _Wall._(double x, double y)
       : super(
-          position: Vector2(x, y - 170),
-          size: Vector2(10, 170),
+          position: Vector2(x, y - 190), // pastki cheti yerga tekis
+          size: Vector2(wallWidth, 190),
           priority: 4,
         );
 
@@ -100,6 +108,11 @@ class Zone11Controller extends ZoneBase {
   static const double _slideTime = 0.9;
   static const double _slideH = 750;
   static const double _black = 700;
+
+  // Devor faqat shu oraliqdan sakralganda chiqadi.
+  // Masofa sakrash joyidan devorgacha o'lchanadi (jar kengligi 80).
+  static const double _minTakeoff = 65;
+  static const double _maxTakeoff = 140;
 
   int _level = 1;
   double _clock = 0;
@@ -123,8 +136,12 @@ class Zone11Controller extends ZoneBase {
   final List<_Wall> _walls = [];
   _Ground? _collapse;
   FloorBlock? _collapseBlock;
-  _Button? _button; // tepaga otadi
-  _Button? _bomb; // portlaydi
+  _Button? _button;
+  _Button? _bomb;
+
+  // Sakrash qayerdan boshlanganini eslab qolish
+  bool _canTakeoff = false;
+  double _floorX = 0;
 
   static const Color _green = Color(0xFF16A34A);
   static const Color _red = Color(0xFFDC2626);
@@ -172,25 +189,31 @@ class Zone11Controller extends ZoneBase {
         _Spikes(820, _gy, trigger: 700),
         _Spikes(940, _gy, move: 25),
       ]);
-      _walls.addAll([_Wall(380, _gy), _Wall(720, _gy)]);
+      _walls.addAll([
+        _Wall.leftEdge(380, _gy),
+        _Wall.leftEdge(720, _gy),
+      ]);
       _button = _Button(1060, _gy, _green);
     } else if (level == 2) {
-      // o'ngdan chapga: 4-platforma [960, 2000]
+      // 2-qavat platformalari
       _segments.addAll([[0, 250], [330, 530], [610, 880], [960, 2000]]);
 
-      // Tikan 3-blokning ichkarisida qimirlaydi
+      // Tikanlar
       _spikes.addAll([
-        _Spikes(710, _gy, move: 18),
+        _Spikes(740, _gy, move: 25),
         _Spikes(400, _gy, trigger: 500),
       ]);
 
-      // Yashil tugma chapda (x = 20)
+      // Devorlar: o'ng cheti platforma burchagiga aniq tekis
+      _walls.addAll([
+        _Wall.rightEdge(880, _gy), // 3-blok
+        _Wall.rightEdge(530, _gy), // 2-blok
+        _Wall.rightEdge(250, _gy), // 1-blok
+      ]);
+
+      // Kinobkalar (tegilmadi)
       _button = _Button(20, _gy, _green);
-
-      // Qizil tugma RASMDA BELGILANGAN JOYDA — 4-platformaning ichkarisida (x = 1080)
       _bomb = _Button(1080, _gy, _red)..visible = false;
-
-      _walls.addAll([_Wall(870, _gy), _Wall(520, _gy), _Wall(240, _gy)]);
     } else {
       _segments.addAll([[0, 300], [760, 960], [1045, 2000]]);
       _collapse = _Ground(960, _gy, 85, _black, const Color(0xFF050505));
@@ -270,6 +293,7 @@ class Zone11Controller extends ZoneBase {
     _slide = -1;
     _doorFled = false;
     _swapped = false;
+    _canTakeoff = false;
 
     _build(_level, 0);
     _solidify();
@@ -298,6 +322,7 @@ class Zone11Controller extends ZoneBase {
     _from.setFrom(game.player.position);
     _slide = 0;
     _lastOff = 0;
+    _canTakeoff = false;
     game.onBanner?.call('$_level-qavatga!');
   }
 
@@ -350,6 +375,18 @@ class Zone11Controller extends ZoneBase {
     );
     _clock += dt;
 
+    // Sakrash boshlangan payt (faqat yerdan ko'tarilgan birinchi kadr)
+    final jumped = _canTakeoff && p.vy < 0;
+    if (jumped) {
+      _canTakeoff = false;
+    } else if (_fallX == null &&
+        p.vy >= 0 &&
+        bottom >= _gy - 4 &&
+        bottom <= _gy + 20) {
+      _canTakeoff = true;
+      _floorX = cx;
+    }
+
     // Tikanlar
     for (final s in _spikes) {
       if (s.move > 0) s.position.x = s.baseX + sin(_clock * 2.2) * s.move;
@@ -363,12 +400,17 @@ class Zone11Controller extends ZoneBase {
       }
     }
 
-    // To'siqlar
+    // Devorlar
     final leftward = _level == 2;
     for (final w in _walls) {
-      final distance = leftward ? cx - (w.position.x + w.size.x) : w.position.x - cx;
-      final jumping = p.vy < 0 && bottom < _gy - 4;
-      if (w.timer < 0 && jumping && distance > 0 && distance < 170) {
+      // Sakrash joyidan devorning yaqin tomonigacha masofa
+      final distance = leftward
+          ? _floorX - (w.position.x + w.size.x)
+          : w.position.x - _floorX;
+      if (w.timer < 0 &&
+          jumped &&
+          distance >= _minTakeoff &&
+          distance <= _maxTakeoff) {
         w.timer = 1.4;
       }
       if (!w.up) continue;
@@ -398,7 +440,7 @@ class Zone11Controller extends ZoneBase {
       _stones[s] = left;
     }
 
-    // Chuqur
+    // Chuqur (jar)
     bool ground(double from, double to) => game.blocks.any(
           (b) => to >= b.position.x && from <= b.position.x + b.size.x,
         );
@@ -430,10 +472,8 @@ class Zone11Controller extends ZoneBase {
 
     // 2-qavat mantiqiy qismi
     if (_level == 2) {
-      // Qizil tugma user unga ozgina qolganda chiqadi (cx < 1180)
       if (cx < 1180 && !_swapped) _bomb?.visible = true;
 
-      // User yashil tugmaga yaqinlashganda (cx < 130) ranglar almashadi
       if (!_swapped && cx < 130) {
         _swapped = true;
         final green = _button!;
