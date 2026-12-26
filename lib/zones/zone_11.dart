@@ -15,12 +15,17 @@ class _Ground extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
-    if (visible) canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), Paint()..color = color);
+    if (visible) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.x, size.y),
+        Paint()..color = color,
+      );
+    }
   }
 }
 
 class _Button extends PositionComponent {
-  final Color color;
+  Color color;
   bool visible = true;
 
   _Button(double x, double y, this.color)
@@ -30,19 +35,26 @@ class _Button extends PositionComponent {
   void render(Canvas canvas) {
     if (!visible) return;
     canvas.drawRect(const Rect.fromLTWH(6, 0, 28, 7), Paint()..color = color);
-    canvas.drawRect(const Rect.fromLTWH(2, 7, 36, 5), Paint()..color = const Color(0xFF2B1208));
+    canvas.drawRect(
+      const Rect.fromLTWH(2, 7, 36, 5),
+      Paint()..color = const Color(0xFF2B1208),
+    );
   }
 }
 
 class _Spikes extends PositionComponent {
   bool visible;
   final double baseX;
-  final double move; // chap-o'ngga yurish masofasi
-  final double? trigger; // shu joyga yetganda chiqadi
+  final double move;
+  final double? trigger;
 
   _Spikes(this.baseX, double y, {this.move = 0, this.trigger})
       : visible = trigger == null,
-        super(position: Vector2(baseX, y - 18), size: Vector2(36, 18), priority: 4);
+        super(
+          position: Vector2(baseX, y - 18),
+          size: Vector2(36, 18),
+          priority: 4,
+        );
 
   @override
   void render(Canvas canvas) {
@@ -60,20 +72,28 @@ class _Spikes extends PositionComponent {
 
 /// Sakramoqchi bo'lganda chiqib, keyin yo'qoladigan to'siq
 class _Wall extends PositionComponent {
-  final double trigger;
-  double timer = -1; // -1: hali chiqmagan
+  double timer = -1;
   bool get up => timer > 0;
 
-  _Wall(double x, double y, this.trigger)
-      : super(position: Vector2(x, y - 170), size: Vector2(10, 170), priority: 4);
+  _Wall(double x, double y)
+      : super(
+          position: Vector2(x, y - 170),
+          size: Vector2(10, 170),
+          priority: 4,
+        );
 
   @override
   void render(Canvas canvas) {
-    if (up) canvas.drawRect(Rect.fromLTWH(0, 0, size.x, size.y), Paint()..color = const Color(0xFF050505));
+    if (up) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.x, size.y),
+        Paint()..color = const Color(0xFF050505),
+      );
+    }
   }
 }
 
-/// ZONA 11: 3 qavat, hammasi bir xil balandlikda ko'rinadi
+/// ZONA 11: 3 qavat
 class Zone11Controller extends ZoneBase {
   Zone11Controller(super.game);
 
@@ -95,13 +115,13 @@ class Zone11Controller extends ZoneBase {
   List<PositionComponent> _oldParts = [];
   final List<FloorBlock> _blocks = [];
   final List<_Spikes> _spikes = [];
-  final Map<_Ground, double> _stones = {}; // tosh -> qolgan vaqt (-1: bosilmagan)
+  final Map<_Ground, double> _stones = {};
   final Map<_Ground, FloorBlock> _stoneBlocks = {};
   final List<List<double>> _segments = [];
   bool _onGround = true;
   bool _swapped = false;
   final List<_Wall> _walls = [];
-  _Ground? _collapse; // eshik oldida tushib ketadigan yer
+  _Ground? _collapse;
   FloorBlock? _collapseBlock;
   _Button? _button; // tepaga otadi
   _Button? _bomb; // portlaydi
@@ -135,7 +155,6 @@ class Zone11Controller extends ZoneBase {
     game.add(c);
   }
 
-  /// Qavat ko'rinishini quradi (off: ekrandan tepada turishi)
   void _build(int level, double off) {
     _segments.clear();
     _spikes.clear();
@@ -153,19 +172,25 @@ class Zone11Controller extends ZoneBase {
         _Spikes(820, _gy, trigger: 700),
         _Spikes(940, _gy, move: 25),
       ]);
-      _walls.addAll([_Wall(380, _gy, 230), _Wall(720, _gy, 570)]);
+      _walls.addAll([_Wall(380, _gy), _Wall(720, _gy)]);
       _button = _Button(1060, _gy, _green);
     } else if (level == 2) {
-      // o'ngdan chapga
+      // o'ngdan chapga: 4-platforma [960, 2000]
       _segments.addAll([[0, 250], [330, 530], [610, 880], [960, 2000]]);
+
+      // Tikan 3-blokning ichkarisida qimirlaydi
       _spikes.addAll([
-        _Spikes(740, _gy, move: 25),
+        _Spikes(710, _gy, move: 18),
         _Spikes(400, _gy, trigger: 500),
       ]);
-      // Avval qizil portlaydi; yashilga yaqinlashganda vazifalari almashadi
+
+      // Yashil tugma chapda (x = 20)
       _button = _Button(20, _gy, _green);
-      _bomb = _Button(1130, _gy, _red)..visible = false;
-      _walls.addAll([_Wall(870, _gy, 1030), _Wall(520, _gy, 690), _Wall(240, _gy, 410)]);
+
+      // Qizil tugma RASMDA BELGILANGAN JOYDA — 4-platformaning ichkarisida (x = 1080)
+      _bomb = _Button(1080, _gy, _red)..visible = false;
+
+      _walls.addAll([_Wall(870, _gy), _Wall(520, _gy), _Wall(240, _gy)]);
     } else {
       _segments.addAll([[0, 300], [760, 960], [1045, 2000]]);
       _collapse = _Ground(960, _gy, 85, _black, const Color(0xFF050505));
@@ -237,20 +262,21 @@ class Zone11Controller extends ZoneBase {
     _oldParts = [];
     _clearBlocks();
 
-    _level = 1; // o'lsa doim 1-qavatdan
+    _level = 1;
     _clock = 0;
     _edgeTime = 0;
     _fallX = null;
     _onGround = true;
     _slide = -1;
     _doorFled = false;
+    _swapped = false;
 
     _build(_level, 0);
     _solidify();
 
     game.finishDoor.isOpen = false;
     game.finishDoor.openProgress = 0;
-    game.finishDoor.position.setValues(_level == 3 ? 1100 : -2000, _gy - 76);
+    game.finishDoor.position.setValues(_level == 3 ? 1180 : -2000, _gy - 76);
     game.player.position.setValues(_startX(_level), game.startPos.y);
   }
 
@@ -268,7 +294,7 @@ class Zone11Controller extends ZoneBase {
     _parts.clear();
     _clearBlocks();
     _build(_level, -_slideH);
-    if (_level == 3) game.finishDoor.position.setValues(1100, _gy - 76 - _slideH);
+    if (_level == 3) game.finishDoor.position.setValues(1180, _gy - 76 - _slideH);
     _from.setFrom(game.player.position);
     _slide = 0;
     _lastOff = 0;
@@ -328,17 +354,23 @@ class Zone11Controller extends ZoneBase {
     for (final s in _spikes) {
       if (s.move > 0) s.position.x = s.baseX + sin(_clock * 2.2) * s.move;
       final trigger = s.trigger;
-      if (trigger != null && (_level == 2 ? cx < trigger : cx > trigger)) s.visible = true;
+      if (trigger != null && (_level == 2 ? cx < trigger : cx > trigger)) {
+        s.visible = true;
+      }
       if (s.visible && body.overlaps(s.toRect().deflate(4))) {
         _die('Tikanga tushdingiz!');
         return;
       }
     }
 
-    // Chiqib-yo'qoladigan to'siqlar
+    // To'siqlar
     final leftward = _level == 2;
     for (final w in _walls) {
-      if (w.timer < 0 && (leftward ? cx < w.trigger : cx > w.trigger)) w.timer = 1.4;
+      final distance = leftward ? cx - (w.position.x + w.size.x) : w.position.x - cx;
+      final jumping = p.vy < 0 && bottom < _gy - 4;
+      if (w.timer < 0 && jumping && distance > 0 && distance < 170) {
+        w.timer = 1.4;
+      }
       if (!w.up) continue;
       w.timer = max(0.0, w.timer - dt);
       if (body.overlaps(w.toRect())) {
@@ -366,13 +398,12 @@ class Zone11Controller extends ZoneBase {
       _stones[s] = left;
     }
 
-    // Chuqur: chekkada turib o'zi tushmaydi, lekin uzoq turib ham bo'lmaydi
+    // Chuqur
     bool ground(double from, double to) => game.blocks.any(
           (b) => to >= b.position.x && from <= b.position.x + b.size.x,
         );
     final atFloor = p.vy >= 0 && bottom >= _gy - 4 && bottom <= _gy + 20;
-    // oyog'ining ozgina qismi yerda bo'lsa ham tushmaydi
-    final onEdge = ground(p.position.x + p.size.x * 0.25, p.position.x + p.size.x * 0.75);
+    final onEdge = ground(cx - 10, cx + 10);
     if (_fallX == null && atFloor && !ground(cx, cx)) {
       _edgeTime = onEdge ? 0 : _edgeTime + dt;
       if (onEdge || (_onGround && _edgeTime < 0.14)) {
@@ -397,13 +428,19 @@ class Zone11Controller extends ZoneBase {
       return;
     }
 
-    // 2-qavat: qizil tugma yo'lda chiqadi, yashilga borganda almashadi
+    // 2-qavat mantiqiy qismi
     if (_level == 2) {
-      if (cx < 1280 && !_swapped) _bomb!.visible = true;
-      if (!_swapped && cx < 970 && bottom < _gy - 20) {
+      // Qizil tugma user unga ozgina qolganda chiqadi (cx < 1180)
+      if (cx < 1180 && !_swapped) _bomb?.visible = true;
+
+      // User yashil tugmaga yaqinlashganda (cx < 130) ranglar almashadi
+      if (!_swapped && cx < 130) {
         _swapped = true;
-        final red = _bomb;
-        _bomb = _button;
+        final green = _button!;
+        final red = _bomb!;
+        green.color = _red;
+        red.color = _green;
+        _bomb = green;
         _button = red;
       }
     }
@@ -419,20 +456,17 @@ class Zone11Controller extends ZoneBase {
     }
 
     if (_level == 3 && !_doorFled) {
-      // Eshikka yaqinlashganda yer tushib ketadi
       final c = _collapse!;
       if (c.visible && cx > 900) {
         c.visible = false;
         _removeBlock(_collapseBlock!);
       }
-      // Eshik chapga qochadi, o'rnida bomba chiqadi
-      if (p.position.x + p.size.x >= 1092) {
+      if (p.position.x + p.size.x >= 1172) {
         _doorFled = true;
         game.finishDoor.position.x = 30;
         final bomb = _Button(body.right + 10, _gy, _red);
         _bomb = bomb;
         _add(bomb, 0);
-        // qaytish uchun toshlar tiklanadi
         for (final s in _stones.keys.toList()) {
           if (!s.visible) _stoneBlocks[s] = _block(s.position.x, s.size.x, 16);
           s.visible = true;
