@@ -10,6 +10,8 @@ class PixelSpike extends PositionComponent {
   bool visible = false;
   PixelSpike({required super.position, required super.size});
 
+  static final Paint _paint = Paint()..color = const Color(0xFF050505);
+
   @override
   void render(Canvas canvas) {
     if (!visible) return;
@@ -19,14 +21,7 @@ class PixelSpike extends PositionComponent {
       ..lineTo(w / 2, 0)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFF050505));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF64748B)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    canvas.drawPath(path, _paint);
   }
 }
 
@@ -175,8 +170,8 @@ class Zone6Controller extends ZoneBase {
   static const double _platHeight = 18;
   static const double _swing = 1.45;
   static const double _swingSpeed = 2.0;
-  static const double _spikeW = 8;
-  static const double _spikeH = 14;
+  static const double _spikeW = 12;
+  static const double _spikeH = 20;
 
   // ===== Yashik tuzog'i =====
   static const double _newBoxW = 90.0;
@@ -278,13 +273,13 @@ class Zone6Controller extends ZoneBase {
     );
     game.add(_pit2Cover);
 
-    for (
-      var x = _spikeX + 2;
-      x + _spikeW <= _spikeX + _spikeZone;
-      x += _spikeW
-    ) {
+    // 3 ta qora tikan, yonma-yon
+    for (var i = 0; i < 3; i++) {
       final spike = PixelSpike(
-        position: Vector2(x, gy - _spikeH),
+        position: Vector2(
+          _spikeX + _spikeZone / 2 - _spikeW * 1.5 + i * _spikeW,
+          gy - _spikeH,
+        ),
         size: Vector2(_spikeW, _spikeH),
       );
       _spikes.add(spike);

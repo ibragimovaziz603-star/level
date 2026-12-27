@@ -20,9 +20,10 @@ class _Button extends PositionComponent {
 
 /// Chuqurdan chiqadigan tayoq
 class _Wall extends PositionComponent {
+  static const double thickness = 30; // devor qalinligi (oldin 16 edi)
   bool visible = false;
   _Wall(double x, double groundY)
-    : super(position: Vector2(x, groundY - 130), size: Vector2(16, 130), priority: 4);
+    : super(position: Vector2(x, groundY - 130), size: Vector2(thickness, 130), priority: 4);
 
   @override
   void render(Canvas canvas) {
@@ -110,7 +111,7 @@ class Zone8Controller extends ZoneBase {
     _bomb = _Button(_bombX, gy);
     _startButton = _Button(15, gy);
     _oldButton = _Button(_doorX2 + 8, gy);
-    _wall = _Wall(_pit1X + _pit1W + 2, gy);
+    _wall = _Wall(_pit1X + _pit1W, gy);
     _plat = RectangleComponent(
       position: Vector2(_platX, gy - _platUp),
       size: Vector2(_platW, 16),
@@ -256,7 +257,7 @@ class Zone8Controller extends ZoneBase {
         _showWall(_pit1X + _pit1W);
       } else if (goingLeft && !_usedLeft && _phase >= 2) {
         _usedLeft = true;
-        _showWall(_pit1X - 16);
+        _showWall(_pit1X - _Wall.thickness);
       }
     }
     if (_wall.visible) {

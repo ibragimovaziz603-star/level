@@ -219,7 +219,7 @@ class Zone11Controller extends ZoneBase {
       _collapse = _Ground(960, _gy, 85, _black, const Color(0xFF050505));
       _spikes.add(_Spikes(830, _gy, trigger: 720));
       for (final x in [370.0, 500.0, 630.0]) {
-        _stones[_Ground(x, _gy, 60, 16, const Color(0xFF6B7280))] = -1;
+        _stones[_Ground(x, _gy, 60, 16, const Color(0xFF050505))] = -1;
       }
     }
 

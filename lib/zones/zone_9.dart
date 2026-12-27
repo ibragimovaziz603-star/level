@@ -13,6 +13,9 @@ class Zone9Controller extends ZoneBase {
   static const double _doorX = 1120.0;
   static const double _doorY = 445.0 - 76.0;
 
+  // Qahramon eshikdan qancha o'ngga o'ta oladi
+  static const double _maxXMargin = 40.0;
+
   static const double _triggerDist = 46.0;
   static const double _animDur = 0.85;
 
@@ -138,6 +141,7 @@ class Zone9Controller extends ZoneBase {
   bool _bigWallActive = false;
 
   bool _doorSliding = false;
+  bool _doorMoved = false;
   double _doorSlideProgress = 0.0;
   double _doorBaseX = _doorX;
   double _doorFinalX = _doorX;
@@ -212,12 +216,12 @@ class Zone9Controller extends ZoneBase {
     );
     game.add(game.finishDoor!);
 
-    game.maxPlayerX = 1160.0;
-
     _resetAll();
   }
 
   void _resetAll() {
+    game.maxPlayerX = _doorX + _maxXMargin;
+
     _triggered = false;
     _animT = 0.0;
     _fromPos = null;
@@ -265,6 +269,7 @@ class Zone9Controller extends ZoneBase {
     _bigWallActive = false;
 
     _doorSliding = false;
+    _doorMoved = false;
     _doorSlideProgress = 0.0;
     _doorBaseX = _doorX;
     _doorFinalX = _doorX;
@@ -335,8 +340,9 @@ class Zone9Controller extends ZoneBase {
     _resetAll();
   }
 
+  // Eshik surilib bo'lgandan keyin kirish mumkin
   @override
-  bool get canFinish => false;
+  bool get canFinish => _doorMoved;
 
   bool _isOnTopOf(AnimatedHero pl, FloorBlock? b) {
     if (b == null) return false;
@@ -648,6 +654,9 @@ class Zone9Controller extends ZoneBase {
         _doorBaseX = game.finishDoor!.position.x;
         _doorFinalX = _doorBaseX + _doorSlideDistance;
 
+        // Qahramon yangi eshikkacha bora olishi uchun chegarani kengaytirish
+        game.maxPlayerX = _doorFinalX + _maxXMargin;
+
         game.onBanner?.call('Katta devor chiqdi! 2 soniya...');
       }
     }
@@ -699,11 +708,13 @@ class Zone9Controller extends ZoneBase {
       _doorSlideProgress += (dt * _doorSlideSpeed / _doorSlideDistance)
           .clamp(0.0, 1.0)
           .toDouble();
+      _doorSlideProgress = _doorSlideProgress.clamp(0.0, 1.0);
       final double newX = _doorBaseX + _doorSlideDistance * _doorSlideProgress;
       game.finishDoor!.position = Vector2(newX, _doorY);
 
       if (_doorSlideProgress >= 1.0) {
         _doorSliding = false;
+        _doorMoved = true;
         game.finishDoor!.position = Vector2(_doorFinalX, _doorY);
       }
     }
@@ -764,8 +775,9 @@ class Zone9Controller extends ZoneBase {
         if (_block5 != null) {
           // O'ng uchi _doorX ga teng (platforma chap chegarasi)
           final bx = _doorX - _block6W; // 1120 - 110 = 1010
-          // Pastki qismi platforma ustki qismiga teng (groundY = 445)
-          final by = game.groundY + 1; // 455 — Block6 platforma ichiga 10px kiradi
+          // Block6 usti platforma usti bilan bir tekisda (groundY = 445),
+          // aks holda qahramon burchakka tiqilib qoladi
+          final by = game.groundY;
           _block6 = FloorBlock(
             baseX: bx,
             baseY: by,

@@ -16,7 +16,6 @@ class Zone3Controller extends ZoneBase {
   static const double _doorTopY = 45.0;
 
   static const double _btnX = 300.0;
-  static const double _btnY = 445.0;
   static const double _btnW = 26.0;
   static const double _btnH = 18.0;
 
@@ -31,15 +30,15 @@ class Zone3Controller extends ZoneBase {
   static const double _kinopkaW = 26.0;
   static const double _kinopkaH = 10.0;
 
-  // FINAL DEVOR
+  // FINAL DEVOR (faqat 300px atrofida, eshikdan uzoqda)
   static const double _finalWallW = 60.0;
   static const double _finalWallH = 180.0;
   static const double _finalWallLife = 1.5;
   static const double _finalWallTriggerDist = 90.0;
   static const double _finalWallOffset = 20.0;
 
-  // ESHIK SURILISHI (o'ngga 120px, to'xtaydi, yo'qolmaydi)
-  static const double _doorSlideDistance = 120.0;
+  // ESHIK SURILISHI (ekrandan chiqib ketmasligi uchun 120 -> 90)
+  static const double _doorSlideDistance = 90.0;
   static const double _doorSlideSpeed = 260.0;
 
   // TRAP KINOPKA
@@ -52,7 +51,9 @@ class Zone3Controller extends ZoneBase {
   late FloorBlock _wall;
   late FloorBlock _finalWall;
   late ButtonComponent _btn;
-  FloorButton? _kinopka;
+  FloorButton? _kinopka; // tug‘ilgan joydagi (keyin chiqadi, BOMBA)
+  FloorButton? _midKinopka; // o‘rtadagi (avval BOMBA, keyin eshikni tushiradi)
+  bool _swapped = false;
   double _doorY = _doorRestY;
 
   bool _btnActive = false;
@@ -85,13 +86,24 @@ class Zone3Controller extends ZoneBase {
   int deaths = 0;
   String _cause = '';
 
+  /// Eshik surilib bo‘lgach, o‘yinchi eshikning yangi joyiga yaqin bo‘lsa true.
   @override
-  bool get canFinish =>
-      _doorLowered &&
-      _doorY >= _doorRestY - 5.0 &&
-      !_trapTriggered &&
-      !_doorSliding;
-  
+  bool get canFinish {
+    if (_trapTriggered) return false;
+    if (_doorSliding) return false;
+    if (!_doorLowered) return false;
+    if (_doorY < _doorRestY - 5.0) return false;
+
+    final door = game.finishDoor;
+    if (door == null) return false;
+
+    final pl = game.player;
+    final cx = pl.position.x + pl.size.x * 0.5;
+    final doorCenterX = door.position.x + door.size.x * 0.5;
+
+    return (cx - doorCenterX).abs() <= 55.0;
+  }
+
   @override
   void load() {
     game.add(RectangleComponent(
@@ -132,8 +144,9 @@ class Zone3Controller extends ZoneBase {
     _finalWall.visible = false;
 
     _btn = ButtonComponent(
-      position: Vector2(_btnX - _btnW / 2.0, _btnY - _btnH * 0.75),
+      position: Vector2(_btnX - _btnW / 2.0, game.groundY - _btnH),
       size: Vector2(_btnW, _btnH),
+      showBody: false, // faqat portlash effekti uchun
     );
     _btn.visible = false;
     game.add(_btn);
@@ -181,6 +194,9 @@ class Zone3Controller extends ZoneBase {
 
     _kinopka?.removeFromParent();
     _kinopka = null;
+    _midKinopka?.removeFromParent();
+    _midKinopka = null;
+    _swapped = false;
 
     _doorReached = false;
     _doorSliding = false;
@@ -223,22 +239,47 @@ class Zone3Controller extends ZoneBase {
     game.respawnPlayer();
   }
 
-  void _showKinopka() {
-    if (_kinopka != null) return;
-    _kinopka = FloorButton(
-      index: 99,
-      centerX: _kinopkaX + _kinopkaW / 2.0,
+  FloorButton _newButton(int index, double centerX) {
+    final b = FloorButton(
+      index: index,
+      centerX: centerX,
       groundY: game.groundY,
     );
-    _kinopka!.revealed = true;
-    _kinopka!.reveal = 1.0;
-    game.add(_kinopka!);
+    b.revealed = true;
+    b.reveal = 1.0;
+    game.add(b);
+    return b;
+  }
+
+  bool _steppedOn(double centerX) {
+    final pl = game.player;
+    if (!pl.grounded) return false;
+    final Rect kinRect = Rect.fromLTWH(
+      centerX - _kinopkaW / 2.0,
+      game.groundY - _kinopkaH,
+      _kinopkaW,
+      _kinopkaH,
+    );
+    final Rect pRect = Rect.fromLTWH(
+      pl.position.x + 4.0,
+      pl.position.y + 4.0,
+      pl.size.x - 8.0,
+      pl.size.y - 8.0,
+    );
+    return pRect.overlaps(kinRect);
+  }
+
+  void _explodeAt(double centerX) {
+    _exploded = true;
+    _explodeTimer = 0.10;
+    _btn.position.x = centerX - _btnW / 2.0;
+    _btn.visible = true;
+    _btn.spawnExplosion();
   }
 
   void _showTrapKinopka() {
     if (_trapKinopkaShown) return;
     _trapKinopkaShown = true;
-    // Trap kinopka eshikning ESKI joyida (bomba ustida) paydo bo'ladi
     _trapKinopkaX = _doorBaseX + 28.0;
     _trapKinopka = FloorButton(
       index: 100,
@@ -285,26 +326,18 @@ class Zone3Controller extends ZoneBase {
 
     if (!_btnActive && cx >= 180.0) {
       _btnActive = true;
-      _btn.visible = true;
+      _midKinopka = _newButton(98, _btnX);
     }
 
-    if (_btnActive && !_exploded) {
-      final Rect btnRect = Rect.fromLTWH(
-        _btnX - _btnW / 2.0,
-        _btnY - _btnH * 0.75,
-        _btnW,
-        _btnH * 0.75,
-      );
-      final Rect pRect = Rect.fromLTWH(
-        pl.position.x + 4.0,
-        pl.position.y + 4.0,
-        pl.size.x - 8.0,
-        pl.size.y - 8.0,
-      );
-      if (pl.grounded && pRect.overlaps(btnRect)) {
-        _exploded = true;
-        _explodeTimer = 0.10;
-        _btn.spawnExplosion();
+    // O‘rtadagi kinopka: almashguncha bomba, keyin eshikni tushiradi
+    if (_midKinopka != null && !_exploded && _steppedOn(_btnX)) {
+      if (!_swapped) {
+        _midKinopka!.removeFromParent();
+        _midKinopka = null;
+        _explodeAt(_btnX);
+      } else if (!_doorLowered) {
+        _doorLowered = true;
+        _midKinopka!.pressed = true;
       }
     }
 
@@ -340,7 +373,8 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
-    if (_wall.visible && !_wall.falling) {
+    // Devor tekshiruvi faqat devor ko‘rinib turganda va eshikdan uzoqda
+    if (_wall.visible && !_wall.falling && cx < _doorX - 200.0) {
       final double wallLeft = _wall.position.x;
       final double wallRight = _wall.position.x + _wall.size.x;
       final double playerRight = pl.position.x + pl.size.x;
@@ -356,7 +390,7 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
-    if (_wall.visible && !_wall.falling && pl.vy < 0.0) {
+    if (_wall.visible && !_wall.falling && pl.vy < 0.0 && cx < _doorX - 200.0) {
       final double wallLeft = _wall.position.x;
       final double wallRight = _wall.position.x + _wall.size.x;
       final double playerRight = pl.position.x + pl.size.x;
@@ -368,41 +402,35 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
+    const double spawnBtnX = _kinopkaX + _kinopkaW / 2.0;
+
     if (!_doorRaised && !_doorLowered && cx >= _doorX - 150.0) {
       _doorRaised = true;
-      _showKinopka();
     }
 
     if (_doorRaised && !_doorLowered) {
       _doorY = max(_doorTopY, _doorY - 220.0 * dt);
       door.position = Vector2(_doorBaseX, _doorY);
-    }
 
-    if (_doorRaised &&
-        !_doorLowered &&
-        _kinopka != null &&
-        !_kinopka!.pressed) {
-      final Rect kinRect = Rect.fromLTWH(
-        _kinopkaX,
-        game.groundY - _kinopkaH,
-        _kinopkaW,
-        _kinopkaH,
-      );
-      final Rect pRect = Rect.fromLTWH(
-        pl.position.x + 4.0,
-        pl.position.y + 4.0,
-        pl.size.x - 8.0,
-        pl.size.y - 8.0,
-      );
-      if (pl.grounded && pRect.overlaps(kinRect)) {
-        _doorLowered = true;
-        _kinopka!.pressed = true;
+      // Eshik tepaga chiqib bo‘lgach: yangi kinopka va vazifalar almashadi
+      if (!_swapped && _doorY <= _doorTopY) {
+        _swapped = true;
+        _kinopka = _newButton(99, spawnBtnX);
       }
     }
 
-    if (_doorLowered && !_doorReached) {
+    // Tug‘ilgan joydagi kinopka: BOMBA
+    if (_kinopka != null && !_exploded && _steppedOn(spawnBtnX)) {
+      _kinopka!.removeFromParent();
+      _kinopka = null;
+      _explodeAt(spawnBtnX);
+    }
+
+    // TUZATILDI: eshik har doim oxirigacha pastga tushadi
+    // (avval _doorReached bo‘lsa, havoda qotib qolishi mumkin edi)
+    if (_doorLowered && _doorY < _doorRestY) {
       _doorY = min(_doorRestY, _doorY + 260.0 * dt);
-      door.position = Vector2(_doorBaseX, _doorY);
+      door.position = Vector2(door.position.x, _doorY);
     }
 
     if (!_finalWallSpawned &&
@@ -418,6 +446,7 @@ class Zone3Controller extends ZoneBase {
       _finalWall.position.y = game.groundY - _finalWallH;
     }
 
+    // Final devor tekshiruvi faqat devor ko‘rinib turganda
     if (_finalWallSpawned && _finalWall.visible) {
       _finalWallTimer -= dt;
 
@@ -444,12 +473,13 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
-    // Eshikka yetib kelish
+    // Eshik triggeri joriy eshik pozitsiyasiga qarab ishlaydi
+    final double currentDoorX = door.position.x;
     if (!_doorReached &&
         _doorLowered &&
         !_finalWall.visible &&
-        cx >= _doorX - _trapDoorTriggerDist &&
-        cx <= _doorX + 80.0) {
+        cx >= currentDoorX - _trapDoorTriggerDist &&
+        cx <= currentDoorX + 80.0) {
       _doorReached = true;
       _doorSliding = true;
       _doorSlideProgress = 0.0;
@@ -457,26 +487,26 @@ class Zone3Controller extends ZoneBase {
       _doorFinalX = _doorBaseX + _doorSlideDistance;
     }
 
-    // Eshik o'ngga surilishi (yo'qolmaydi, to'xtaydi)
+    // Eshik o‘ngga surilishi
     if (_doorSliding) {
-      _doorSlideProgress += (dt * _doorSlideSpeed / _doorSlideDistance)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      _doorSlideProgress = min(
+        1.0,
+        _doorSlideProgress + dt * _doorSlideSpeed / _doorSlideDistance,
+      );
       final double newX = _doorBaseX + _doorSlideDistance * _doorSlideProgress;
       door.position = Vector2(newX, _doorY);
 
-      if (_doorSlideProgress >= 0.5 && !_trapKinopkaShown) {
+      if (_doorSlideProgress >= 1.0 && !_trapKinopkaShown) {
         _showTrapKinopka();
       }
 
       if (_doorSlideProgress >= 1.0) {
         _doorSliding = false;
         door.position = Vector2(_doorFinalX, _doorY);
-        // door.visible = true — eshik ko'rinib turadi, yo'qolmaydi!
       }
     }
 
-    // Trap kinopka bosilishi (portlash)
+    // Trap kinopka bosilishi
     if (_trapKinopka != null && !_trapTriggered && !_trapKinopka!.pressed) {
       final Rect tkRect = Rect.fromLTWH(
         _trapKinopkaX - _trapKinopkaW / 2.0,
@@ -506,12 +536,16 @@ class Zone3Controller extends ZoneBase {
 
 class ButtonComponent extends PositionComponent {
   bool visible = true;
+  final bool showBody;
   double _explodeT = -1.0;
   final List<_Spark> _sparks = [];
   final Random _rng = Random();
 
-  ButtonComponent({required Vector2 position, required Vector2 size})
-      : super(position: position, size: size);
+  ButtonComponent({
+    required Vector2 position,
+    required Vector2 size,
+    this.showBody = true,
+  }) : super(position: position, size: size);
 
   void spawnExplosion() {
     _explodeT = 0.25;
@@ -561,7 +595,7 @@ class ButtonComponent extends PositionComponent {
   void render(Canvas canvas) {
     if (!visible) return;
 
-    if (_explodeT <= 0.0) {
+    if (showBody && _explodeT <= 0.0) {
       final double w = size.x;
       final double h = size.y;
 

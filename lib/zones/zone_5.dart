@@ -8,6 +8,8 @@ import 'zone_base.dart';
 class PixelSpike extends PositionComponent {
   PixelSpike({required super.position, required super.size});
 
+  static final Paint _paint = Paint()..color = const Color(0xFF050505);
+
   @override
   void render(Canvas canvas) {
     super.render(canvas);
@@ -17,14 +19,7 @@ class PixelSpike extends PositionComponent {
       ..lineTo(w / 2, 0)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFFE2E8F0));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF0F172A)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
+    canvas.drawPath(path, _paint);
   }
 }
 
@@ -291,7 +286,7 @@ class Zone5Controller extends ZoneBase {
       stage = 1;
       _spikeCenterX = centerX + _spikeAhead;
 
-      for (var i = -3; i < 3; i++) {
+      for (var i = -1; i < 2; i++) {
         _addSpike(_spikeCenterX + i * 12);
       }
 
@@ -304,8 +299,8 @@ class Zone5Controller extends ZoneBase {
       stage = 2;
 
       for (var i = 0; i < _extraEachSide; i++) {
-        _addSpike(_spikeCenterX - 48 - i * 12);
-        _addSpike(_spikeCenterX + 36 + i * 12);
+        _addSpike(_spikeCenterX - 24 - i * 12);
+        _addSpike(_spikeCenterX + 24 + i * 12);
       }
 
       _clearButton = Zone5Button(centerX: clearX, groundY: gy);

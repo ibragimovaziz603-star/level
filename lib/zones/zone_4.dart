@@ -112,15 +112,15 @@ class FloorButton extends PositionComponent {
 }
 
 class SpikeStrip extends PositionComponent {
-  static const double spikeW = 12.0;
-  static const double spikeH = 16.0;
+  static const double spikeW = 15.0;
+  static const double spikeH = 22.0;
   final int count;
   double rise = 0;
   bool triggered = false;
 
   SpikeStrip({required double x, required double groundY, required this.count})
     : super(
-        position: Vector2(x, groundY - spikeH + 4),
+        position: Vector2(x, groundY - spikeH),
         size: Vector2(count * spikeW, spikeH),
       );
 
@@ -140,31 +140,17 @@ class SpikeStrip extends PositionComponent {
     super.render(canvas);
     if (rise <= 0) return;
 
-    final visibleH = (spikeH * rise).roundToDouble();
-    if (visibleH <= 0) return;
-
-    final fill = Paint()
-      ..color = const Color(0xFF202027)
-      ..isAntiAlias = false;
-    final highlight = Paint()
-      ..color = const Color(0xFFB8B8C0)
-      ..isAntiAlias = false;
+    final paint = Paint()..color = const Color(0xFF0D0D0D);
+    final top = size.y - spikeH * rise;
 
     for (int i = 0; i < count; i++) {
       final x0 = i * spikeW;
-      for (int row = 0; row < visibleH; row += 2) {
-        final fromTop = row;
-        final band = ((fromTop ~/ 2) + 1).clamp(1, 6).toDouble();
-        final bandW = band * 2;
-        final left = x0 + (spikeW - bandW) / 2;
-        final y = size.y - visibleH + row;
-        final h = min(2.0, visibleH - row);
-        canvas.drawRect(Rect.fromLTWH(left, y, bandW, h), fill);
-
-        if (bandW >= 4) {
-          canvas.drawRect(Rect.fromLTWH(left, y, 2, h), highlight);
-        }
-      }
+      final path = Path()
+        ..moveTo(x0, size.y)
+        ..lineTo(x0 + spikeW / 2, top)
+        ..lineTo(x0 + spikeW, size.y)
+        ..close();
+      canvas.drawPath(path, paint);
     }
   }
 }
@@ -201,7 +187,7 @@ class Zone4Controller extends ZoneBase {
   bool _doorMoved = false;
 
   static const double _spikeX = 1090.0;
-  static const int _spikeCount = 4;
+  static const int _spikeCount = 3;
   static const double _spikeTriggerX = 1010.0;
 
   static const double _pitDw = 90.0;
@@ -225,6 +211,22 @@ class Zone4Controller extends ZoneBase {
   bool _pitCDropped = false;
   bool _pitBArmed = false;
   bool _pitBDropped = false;
+
+  // ===== Orqadan chiqadigan quti =====
+  static const double _boxW = 90.0;
+  static const double _boxH = 50.0;
+  static const double _boxGap = 8.0; // o'yinchi bilan quti orasi
+  static const double _boxSpeed = 560.0;
+  static const double _boxRiseTime = 0.15;
+  static const double _boxSinkTime = 1.6;
+  static const double _boxSinkDepth = 80.0;
+  static const double _pitBTrigger = 80.0; // chuqurga shuncha qolganda yer tushadi
+
+  late FloorBlock _box;
+  bool _boxRising = false;
+  bool _boxSliding = false;
+  bool _boxSinking = false;
+  double _boxTimer = 0.0;
 
   @override
   bool get canFinish => true;
@@ -265,6 +267,18 @@ class Zone4Controller extends ZoneBase {
     mk(_pitBx + _pitBw, _pitDx - (_pitBx + _pitBw));
     _pitD = mk(_pitDx, _pitDw);
     mk(_pitDx + _pitDw, 2400 - (_pitDx + _pitDw));
+
+    _box = FloorBlock(
+      baseX: _pitBx - _boxW,
+      baseY: game.groundY,
+      baseWidth: _boxW,
+      height: _boxH,
+      showSteps: false,
+      theme: FloorTheme.darkBrown,
+    );
+    _box.visible = false;
+    game.blocks.add(_box);
+    game.add(_box);
 
     _doorMoved = false;
     game.finishDoor = FinishDoorComponent(
@@ -308,6 +322,12 @@ class Zone4Controller extends ZoneBase {
     _doorMoved = false;
     game.finishDoor.position = Vector2(_firstDoorX, game.groundY - 76);
     _spikes.resetState();
+
+    _box.visible = false;
+    _boxRising = false;
+    _boxSliding = false;
+    _boxSinking = false;
+    _boxTimer = 0.0;
   }
 
   void _dropButtonForPit(int buttonIndex) {
@@ -354,12 +374,23 @@ class Zone4Controller extends ZoneBase {
       _dropButtonForPit(1);
       game.onBanner?.call('Yer tushdi!');
     }
-    if (_pitBArmed && !_pitBDropped && _aboutToLand(p, _pitBx, _pitBw)) {
+
+    // 3-chuqur: tugma bosilsa ham, bosilmasa ham tushadi
+    final nearPitB =
+        footX >= _pitBx - _pitBTrigger && footX < _pitBx + _pitBw;
+    final dropB =
+        (nearPitB && (!_pitBArmed || p.grounded)) ||
+        (_pitBArmed && _aboutToLand(p, _pitBx, _pitBw));
+
+    if (!_pitBDropped && dropB) {
       _pitBDropped = true;
       _pitB.triggerFallAnim();
       _dropButtonForPit(2);
+      if (!_pitBArmed) _spawnBox(p); // tugma bosilsa quti chiqmaydi
       game.onBanner?.call('Tagidagi yer tushdi!');
     }
+
+    _updateBox(dt, p);
   }
 
   void _updateTail(double dt) {
@@ -378,7 +409,7 @@ class Zone4Controller extends ZoneBase {
     }
     if (_spikes.rise > 0.3) {
       final spikeTop =
-          game.groundY + 4 - (SpikeStrip.spikeH * _spikes.rise).roundToDouble();
+          game.groundY - (SpikeStrip.spikeH * _spikes.rise).roundToDouble();
       final bottom = p.position.y + p.size.y;
       final left = p.position.x + p.size.x * 0.25;
       final right = p.position.x + p.size.x * 0.75;
@@ -397,6 +428,59 @@ class Zone4Controller extends ZoneBase {
       _pitDDropped = true;
       _pitD.triggerFallAnim();
       game.onBanner?.call('Eshik oldida yer tushdi! Sakrang!');
+    }
+  }
+
+  void _spawnBox(AnimatedHero p) {
+    _box.position.x = min(p.position.x - _boxW - _boxGap, _pitBx - _boxW);
+    _box.position.y = game.groundY;
+    _box.visible = true;
+    _boxRising = true;
+    _boxTimer = 0.0;
+  }
+
+  void _updateBox(double dt, AnimatedHero p) {
+    if (_boxRising) {
+      _boxTimer += dt;
+      final t = (_boxTimer / _boxRiseTime).clamp(0.0, 1.0);
+      _box.position.y = game.groundY - _boxH * t;
+      if (t >= 1.0) {
+        _boxRising = false;
+        _boxSliding = true;
+      }
+    } else if (_boxSliding) {
+      final newX = min(_box.position.x + _boxSpeed * dt, _pitBx - _boxW);
+      final moved = newX - _box.position.x;
+      _box.position.x = newX;
+
+      final top = _box.position.y;
+      final left = _box.position.x;
+      final right = left + _boxW;
+      final pLeft = p.position.x;
+      final pRight = pLeft + p.size.x;
+      final pBottom = p.position.y + p.size.y;
+      final overlapX = pRight > left && pLeft < right;
+
+      if (p.grounded && overlapX && (pBottom - top).abs() < 6) {
+        p.position.x += moved; // ustida tursa, birga olib boradi
+      } else if (overlapX && pBottom > top && p.position.y < top + _boxH) {
+        final onRight = pLeft + p.size.x / 2 >= left + _boxW / 2;
+        p.position.x = onRight ? right : left - p.size.x;
+      }
+
+      if (newX >= _pitBx - _boxW) {
+        _boxSliding = false;
+        _boxSinking = true;
+        _boxTimer = 0.0;
+      }
+    } else if (_boxSinking) {
+      _boxTimer += dt;
+      final t = (_boxTimer / _boxSinkTime).clamp(0.0, 1.0);
+      _box.position.y = game.groundY - _boxH + _boxSinkDepth * t;
+      if (t >= 1.0) {
+        _boxSinking = false;
+        _box.visible = false;
+      }
     }
   }
 

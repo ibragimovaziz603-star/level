@@ -4,11 +4,15 @@ import '../game/blocks.dart';
 import '../game/entities.dart';
 import 'zone_base.dart';
 
-/// Qora uchburchak tikan — kichik, yerdan chiqadi
+/// Qora uchburchak tikan — konturisiz, yerga qo'shilib turadi
 class TriangleSpike extends PositionComponent {
   bool visible = false;
 
   TriangleSpike({required super.position, required super.size});
+
+  static final Paint _paint = Paint()
+    ..color = const Color(0xFF050505)
+    ..isAntiAlias = true;
 
   @override
   void render(Canvas canvas) {
@@ -16,18 +20,11 @@ class TriangleSpike extends PositionComponent {
     final w = size.x;
     final h = size.y;
     final path = Path()
-      ..moveTo(0, h)
+      ..moveTo(0, h + 1) // +1: yer bilan orasida chiziq qolmasin
       ..lineTo(w / 2, 0)
-      ..lineTo(w, h)
+      ..lineTo(w, h + 1)
       ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFF050505));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF64748B)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    canvas.drawPath(path, _paint);
   }
 }
 
@@ -70,8 +67,9 @@ class Zone7Controller extends ZoneBase {
 
   // ===== 5-TUZOQ: TIKANLAR =====
   static const double _spikeStartX = 530;
-  static const double _spikeW = 10;
-  static const double _spikeH = 18;
+  static const double _spikeW = 15;
+  static const double _spikeH = 23;
+  static const int _firstSpikeCount = 3;
   static const double _spikeDelay = 0.04;
   static const double _spikeExtraDelay = 0.8;
 
@@ -244,7 +242,7 @@ class Zone7Controller extends ZoneBase {
         size: Vector2(_spikeW, _spikeH),
       );
       spike.visible = false;
-      if (i < 5) {
+      if (i < _firstSpikeCount) {
         _spikes.add(spike);
       } else {
         _extraSpikes.add(spike);

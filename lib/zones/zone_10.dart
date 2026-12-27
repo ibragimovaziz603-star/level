@@ -25,7 +25,7 @@ class _Wall extends PositionComponent {
   bool visible = false;
 
   _Wall(double x, double groundY)
-      : super(position: Vector2(x, groundY - 600), size: Vector2(20, 600), priority: 4);
+      : super(position: Vector2(x, groundY - 600), size: Vector2(60, 600), priority: 4);
 
   @override
   void render(Canvas canvas) {
@@ -45,13 +45,15 @@ class Zone10Controller extends ZoneBase {
   static const double _doorX = 980; // boshlang'ich eshik
   static const double _doorAwayX = 1200; // qochgan joyi
   static const double _doorMidX = 612; // oxirgi joy (o'rtada)
+  static const double _doorButtonX = 850; // eshikni tushiradigan tugma
+  static const double _farBombX = 1415; // o'ng chetdagi bomba tugma
   static const double _doorUp = 250;
   static const double _doorSpeed = 900;
   static const double _edgeGrace = 0.18;
 
   static const Color _sky = Color(0xFFF9B707);
 
-  late _Button _bomb1, _wallBomb, _bomb2, _doorBomb, _doorButton;
+  late _Button _bomb1, _wallBomb, _bomb2, _doorBomb, _farBomb, _doorButton;
   late List<_Button> _pitButtons, _wallButtons, _allButtons;
   late _Wall _wall;
   late FloorBlock _floor1, _floor2; // chuqur ustidagi yer
@@ -64,7 +66,6 @@ class Zone10Controller extends ZoneBase {
   int _doorPhase = 0;
   double? _fallX;
   double _edgeTime = 0;
-  double _clock = 0;
   final List<Vector2> _path = [];
 
   double get _doorY => game.groundY - 76;
@@ -94,7 +95,8 @@ class Zone10Controller extends ZoneBase {
     _wallBomb = _Button(735, gy);
     _bomb2 = _Button(850, gy);
     _doorBomb = _Button(1030, gy); // birinchi eshikdan o'ngroqda
-    _doorButton = _Button(450, gy);
+    _farBomb = _Button(_farBombX, gy);
+    _doorButton = _Button(_doorButtonX, gy);
     _allButtons = [
       _bomb1,
       ..._pitButtons,
@@ -102,6 +104,7 @@ class Zone10Controller extends ZoneBase {
       _wallBomb,
       _bomb2,
       _doorBomb,
+      _farBomb,
       _doorButton,
     ];
     game.addAll(_allButtons);
@@ -114,7 +117,7 @@ class Zone10Controller extends ZoneBase {
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1270;
+    game.maxPlayerX = 1480; // o'ngdagi bombagacha yura olsin
 
     reset();
   }
@@ -158,7 +161,6 @@ class Zone10Controller extends ZoneBase {
     _doorPhase = 0;
     _fallX = null;
     _edgeTime = 0;
-    _clock = 0;
     _path.clear();
 
     for (final b in _allButtons) {
@@ -216,7 +218,7 @@ class Zone10Controller extends ZoneBase {
     if (cx >= 130) _bomb1.visible = true;
 
     // Bombalar
-    for (final bomb in [_bomb1, _wallBomb, _bomb2, _doorBomb]) {
+    for (final bomb in [_bomb1, _wallBomb, _bomb2, _doorBomb, _farBomb]) {
       if (_pressed(bomb, body)) {
         _die('Bomba portladi!');
         return;
@@ -275,7 +277,8 @@ class Zone10Controller extends ZoneBase {
     }
 
     // 4. Yana bomba: oldingisidan o'tgach chiqadi
-    if (_wallOpened && cx > 790) _bomb2.visible = true;
+    // Eshik tepaga ketgach, bu joyda eshikni tushiradigan tugma turadi
+    if (_wallOpened && cx > 790 && _doorPhase < 2) _bomb2.visible = true;
 
     // 5. Ikkinchi chuqur (eshik qochgandan keyin)
     if (!_pit2Open && _doorPhase == 1 && cx >= _pit2X - 40) {
@@ -305,13 +308,6 @@ class Zone10Controller extends ZoneBase {
       return;
     }
 
-    // Oxirgi bomba sal miltillaydi (o'yinchiga ishora)
-    _clock += dt;
-    if (_doorPhase >= 2) {
-      _doorBomb.color =
-          _clock % 1.2 < 0.15 ? const Color(0xFFFF6B6B) : const Color(0xFFDC2626);
-    }
-
     // 6-8. Eshik o'yinlari
     _moveDoor(dt);
     if (_path.isNotEmpty) return;
@@ -330,7 +326,9 @@ class Zone10Controller extends ZoneBase {
             Vector2(_doorAwayX, highY),
             Vector2(_doorMidX, highY),
           ]);
+          _bomb2.visible = false; // o'rniga haqiqiy tugma chiqadi
           _doorBomb.visible = true;
+          _farBomb.visible = true;
           _doorButton.visible = true;
           _doorPhase = 2;
         }
