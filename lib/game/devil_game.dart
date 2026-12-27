@@ -9,6 +9,7 @@ import '../zones/zone_1.dart';
 import '../zones/zone_10.dart';
 import '../zones/zone_11.dart';
 import '../zones/zone_12.dart';
+import '../zones/zone_13.dart'; // YANGI
 import '../zones/zone_2.dart';
 import '../zones/zone_3.dart';
 import '../zones/zone_4.dart';
@@ -80,7 +81,6 @@ class DevilPixelGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    // 1) Klaviatura listener
     _focusNode = FocusNode();
     _keyListener = TextInputListener(
       onKeyEvent: _onKeyEvent,
@@ -88,15 +88,12 @@ class DevilPixelGame extends FlameGame {
     );
     add(_keyListener);
 
-    // 2) AVVAL player — keyin zoneController
     player = AnimatedHero(skin: skin)..position = startPos.clone();
     add(player);
 
-    // 3) Zona controller (endilikda game.player tayyor)
     _zoneController = _createZoneController();
     _zoneController!.load();
 
-    // 4) Kamera
     camera.follow(player);
   }
 
@@ -148,6 +145,8 @@ class DevilPixelGame extends FlameGame {
         return Zone11Controller(this);
       case 12:
         return Zone12Controller(this);
+      case 13:
+        return Zone13Controller(this); // YANGI
       default:
         return Zone1Controller(this);
     }

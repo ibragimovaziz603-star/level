@@ -10,13 +10,16 @@ import 'zones_art.dart';
 const double _mapW = 1306;
 const double _mapH = 687;
 
-const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312, 400, 300, 390];
+const List<double> _syPattern = [
+  360, 292, 385, 297, 380, 292, 382, 422, 312, 400, 300, 390, 390, // 13-element
+];
 
 const double _zone8X = 1320;
 const double _zone9X = 1520;
 const double _zone10X = 1700;
 const double _zone11X = 1880;
 const double _zone12X = 2060;
+const double _zone13X = 2300; // 2240 -> 2400 (o'ngroqqa)
 const double _panShift = 320;
 
 class ZonesScreen extends StatefulWidget {
@@ -56,14 +59,15 @@ class _ZonesScreenState extends State<ZonesScreen>
     'Qiyin zona: bombalar, qulaydigan yer, uzun to\'siq va qochuvchi eshik',
     '3 qavatli eng qiyin zona: lava, siljiydigan platformalar va qulaydigan toshlar',
     '2 qavatli: dumalaydigan toshlar, arra, lazer va quvuvchi devor',
+    'Eshik qochadi, devor chiqadi, qora shar keladi, chuqur ochiladi — tirik qolish zonasi', // YANGI 13
   ];
 
-  final int _count = 12;
+  final int _count = 13; // 12 -> 13
 
   late final AnimationController _pan = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 350),
-    upperBound: 2.5,
+    upperBound: 3.5, // 3.0 -> 3.5
   );
 
   final ValueNotifier<double> _time = ValueNotifier<double>(0);
@@ -102,7 +106,6 @@ class _ZonesScreenState extends State<ZonesScreen>
   void initState() {
     super.initState();
     _selected = widget.unlockedZones.clamp(1, _count);
-    // Tanlangan zona 8-11 bo'lsa, pan mos holatda ochiladi
     if (_selected >= 8) {
       _pan.value = (_selected - 7) * 0.5;
     }
@@ -131,7 +134,7 @@ class _ZonesScreenState extends State<ZonesScreen>
 
     setState(() => _selected = z);
 
-    // 8-zona: pan 0.5, 9: 1.0, 10: 1.5, 11: 2.0
+    // 8: 0.5, 9: 1.0, 10: 1.5, 11: 2.0, 12: 2.5, 13: 3.0
     if (z >= 8) {
       final need = (z - 7) * 0.5;
       if (_pan.value < need - 0.05) {
@@ -168,8 +171,10 @@ class _ZonesScreenState extends State<ZonesScreen>
       x = _zone10X;
     } else if (i == 10) {
       x = _zone11X;
-    } else {
+    } else if (i == 11) {
       x = _zone12X;
+    } else {
+      x = _zone13X; // YANGI
     }
     return Offset(x - _pan.value * _panShift, _syPattern[i]);
   }
@@ -180,14 +185,14 @@ class _ZonesScreenState extends State<ZonesScreen>
 
   void _dragEnd(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    // Pan 5 holatga yopishadi: 0, 0.5, 1.0, 1.5, 2.0
+    // Pan 6 holatga yopishadi: 0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0
     var step = (_pan.value / 0.5).round();
     if (v < -200) {
       step = (_pan.value / 0.5).floor() + 1;
     } else if (v > 200) {
       step = (_pan.value / 0.5).ceil() - 1;
     }
-    final target = step.clamp(0, 5) * 0.5;
+    final target = step.clamp(0, 7) * 0.5;
     _pan.animateTo(target, curve: Curves.easeOut);
   }
 
@@ -326,11 +331,7 @@ class _ZonesScreenState extends State<ZonesScreen>
                   style: _text(38, color: const Color(0xFFFACC15)),
                 ),
                 const SizedBox(width: 20),
-                Container(
-                  width: 3,
-                  height: 54,
-                  color: const Color(0xFF8B5CF6),
-                ),
+                Container(width: 3, height: 54, color: const Color(0xFF8B5CF6)),
                 const SizedBox(width: 20),
                 Expanded(
                   child: Text(
@@ -373,29 +374,24 @@ TextStyle _text(
   double size, {
   Color color = Colors.white,
   FontWeight weight = FontWeight.w900,
-}) =>
-    TextStyle(
-      fontSize: size,
-      color: color,
-      fontWeight: weight,
-      fontFamily: 'sans-serif',
-      height: 1.2,
-      decoration: TextDecoration.none,
-      shadows: const [
-        Shadow(color: Color(0xFF000000), offset: Offset(2, 2)),
-      ],
-    );
+}) => TextStyle(
+  fontSize: size,
+  color: color,
+  fontWeight: weight,
+  fontFamily: 'sans-serif',
+  height: 1.2,
+  decoration: TextDecoration.none,
+  shadows: const [Shadow(color: Color(0xFF000000), offset: Offset(2, 2))],
+);
 
 ShapeDecoration _panel() => ShapeDecoration(
-      color: const Color(0xF21A0B3D),
-      shape: BeveledRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFF7B3FE4), width: 4),
-      ),
-      shadows: const [
-        BoxShadow(color: Color(0x667B3FE4), blurRadius: 14),
-      ],
-    );
+  color: const Color(0xF21A0B3D),
+  shape: BeveledRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: const BorderSide(color: Color(0xFF7B3FE4), width: 4),
+  ),
+  shadows: const [BoxShadow(color: Color(0x667B3FE4), blurRadius: 14)],
+);
 
 class _CoinIcon extends StatelessWidget {
   final double size;
@@ -635,8 +631,7 @@ class _ZnBackdrop extends CustomPainter {
     for (int i = 0; i < 5; i++) {
       final r = kZoneSunR + 3.0 + i * 6.0 + pulse * 3.0;
       final a = (0.15 - i * 0.026) * (0.7 + 0.5 * pulse);
-      _fill.color =
-          Color.fromRGBO(255, 190, 90, a.clamp(0.0, 1.0).toDouble());
+      _fill.color = Color.fromRGBO(255, 190, 90, a.clamp(0.0, 1.0).toDouble());
       canvas.drawCircle(Offset(kZoneSunX, kZoneSunY), r, _fill);
     }
 
@@ -646,12 +641,7 @@ class _ZnBackdrop extends CustomPainter {
       final span = w + cw + 40;
       final x = ((i * 61.0 + speed * t) % span) - cw - 20;
       final y = 12.0 + i * 9.5;
-      final col = Color.fromRGBO(
-        255,
-        150,
-        130,
-        0.10 + 0.04 * sin(t * 0.5 + i),
-      );
+      final col = Color.fromRGBO(255, 150, 130, 0.10 + 0.04 * sin(t * 0.5 + i));
       _cell(canvas, x.roundToDouble(), y.roundToDouble(), cw, 2, col);
       _cell(
         canvas,
@@ -673,8 +663,8 @@ class _ZnBackdrop extends CustomPainter {
 
     for (int i = 0; i < kZoneWindows.length; i++) {
       final wd = kZoneWindows[i];
-      final f = sin(t * (2.1 + i * 0.8) + i * 2.3) +
-          sin(t * 5.3 + i * 3.1) * 0.5;
+      final f =
+          sin(t * (2.1 + i * 0.8) + i * 2.3) + sin(t * 5.3 + i * 3.1) * 0.5;
       final glow = 0.5 + 0.5 * sin(t * 3 + i);
       _cell(
         canvas,
@@ -732,8 +722,9 @@ class _ZnBackdrop extends CustomPainter {
       final x = x0 + sin(t * 1.3 + i) * 4 + prog * 0.12;
       final fade = (1.0 - prog / (h + 20)).clamp(0.0, 1.0).toDouble();
       final blink = 0.6 + 0.4 * sin(t * 6 + i * 1.7);
-      final col =
-          i % 3 == 0 ? const Color(0xFFFDE047) : const Color(0xFFFB923C);
+      final col = i % 3 == 0
+          ? const Color(0xFFFDE047)
+          : const Color(0xFFFB923C);
       _cell(
         canvas,
         x.roundToDouble(),
@@ -783,12 +774,7 @@ class _ZnBackdrop extends CustomPainter {
       final y = 150.0 + i * 9.0;
       final span = w + mw + 40;
       final x = ((i * 97.0 + speed * t) % span) - mw - 20;
-      final col = Color.fromRGBO(
-        190,
-        120,
-        200,
-        0.09 + 0.03 * sin(t * 0.6 + i),
-      );
+      final col = Color.fromRGBO(190, 120, 200, 0.09 + 0.03 * sin(t * 0.6 + i));
       _cell(canvas, x.roundToDouble(), y, mw, 3, col);
       _cell(canvas, (x + mw * 0.2).roundToDouble(), y - 2, mw * 0.6, 2, col);
     }
@@ -877,12 +863,13 @@ class _MapPainter extends CustomPainter {
     for (var i = 0; i < 7; i++) {
       _zone(canvas, i);
     }
-    // 8-11 zonalar surilganda tiniqlashadi
+    // 8-13 zonalar surilganda tiniqlashadi
     _farZone(canvas, 7, 0.0);
     _farZone(canvas, 8, 0.5);
     _farZone(canvas, 9, 1.0);
     _farZone(canvas, 10, 1.5);
     _farZone(canvas, 11, 2.0);
+    _farZone(canvas, 12, 2.5); // YANGI 13-zona
   }
 
   void _zone(Canvas canvas, int i) {
@@ -893,7 +880,6 @@ class _MapPainter extends CustomPainter {
     _badge(canvas, o, i + 1);
   }
 
-  /// pan [start] da xira, [start + 0.5] da tiniq
   void _farZone(Canvas canvas, int i, double start) {
     final t = ((pan.value - start) / 0.5).clamp(0.0, 1.0).toDouble();
     final faded = t < 0.98;
@@ -1108,16 +1094,16 @@ class _MapPainter extends CustomPainter {
 
     if (sel) {
       final ay = top - 36 + sin(t * 5) * 6;
-      _poly(
-        c,
-        [Offset(x - 21, ay - 3), Offset(x + 21, ay - 3), Offset(x, ay + 22)],
-        const Color(0xFF12051F),
-      );
-      _poly(
-        c,
-        [Offset(x - 15, ay), Offset(x + 15, ay), Offset(x, ay + 16)],
-        const Color(0xFFFDE047),
-      );
+      _poly(c, [
+        Offset(x - 21, ay - 3),
+        Offset(x + 21, ay - 3),
+        Offset(x, ay + 22),
+      ], const Color(0xFF12051F));
+      _poly(c, [
+        Offset(x - 15, ay),
+        Offset(x + 15, ay),
+        Offset(x, ay + 16),
+      ], const Color(0xFFFDE047));
     }
   }
 
@@ -1180,8 +1166,22 @@ class _MapPainter extends CustomPainter {
       _rect(c, tx - 6, ty - 30, 12, 7, const Color(0xFF4A2A14));
       final fh = 15 + f * 4;
       _rect(c, tx - 5, ty - 30 - fh, 10, fh, const Color(0xFFF97316));
-      _rect(c, tx - 3, ty - 30 - fh * 0.78, 6, fh * 0.78, const Color(0xFFFBBF24));
-      _rect(c, tx - 1.5, ty - 30 - fh * 0.5, 3, fh * 0.5, const Color(0xFFFDE68A));
+      _rect(
+        c,
+        tx - 3,
+        ty - 30 - fh * 0.78,
+        6,
+        fh * 0.78,
+        const Color(0xFFFBBF24),
+      );
+      _rect(
+        c,
+        tx - 1.5,
+        ty - 30 - fh * 0.5,
+        3,
+        fh * 0.5,
+        const Color(0xFFFDE68A),
+      );
       _rect(c, tx - 1, ty - 32 - fh - f * 2, 2, 4, const Color(0xFFFB923C));
     }
   }

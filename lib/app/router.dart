@@ -12,7 +12,7 @@ import '../skins/entry_screen.dart';
 
 enum ScreenType { entry, hub, skins, zones, play, shop }
 
-const int kZoneCount = 12;
+const int kZoneCount = 13; // 13 zona (sizniki)
 
 class AppRouter extends StatefulWidget {
   const AppRouter({super.key});
