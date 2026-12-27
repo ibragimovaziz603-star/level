@@ -177,14 +177,14 @@ class Zone4Controller extends ZoneBase {
   static const double _b3 = 700.0;
   static const List<double> buttonXs = [_b1, _b2, _b3];
 
-  static const double _pitAx = 166.0;
-  static const double _pitAw = 56.0;
+  static const double _pitAx = 120.0; // 166 -> 120 (chaproqqa)
+  static const double _pitAw = 100.0; // 56 -> 100 (kengroq)
 
   static const double _pitCw = 110.0;
   static const double _pitCx = _b2 - _pitCw / 2;
 
   static const double _pitBw = 110.0;
-  static const double _pitBx = _b3 - _pitBw / 2;
+  static const double _pitBx = _b3 + 200.0; // 645 -> 720 (o'ngroqqa)
 
   static const double _dropHeight = 90.0;
   static const double _dropMargin = 70.0;
@@ -197,7 +197,6 @@ class Zone4Controller extends ZoneBase {
   static const double doorX = 1380.0;
 
   static const double _firstDoorX = 900.0;
-  // 1) Eshikni sal kechroq qochirish uchun masofani kattaroq qildik (130 -> 80)
   static const double _firstDoorTrigger = 80.0;
   bool _doorMoved = false;
 
@@ -209,7 +208,6 @@ class Zone4Controller extends ZoneBase {
   static const double _pitDx = doorX - 170.0;
   static const double _pitDTrigger = 25.0;
 
-  // 3) Yer balandligini sal kattartirish (700 -> 760)
   static const double _floorHeight = 760.0;
 
   final List<FloorButton> buttons = [];
@@ -242,7 +240,7 @@ class Zone4Controller extends ZoneBase {
       ),
     );
 
-    game.maxPlayerX = 1430.0; // 1480 → 1430
+    game.maxPlayerX = 1430.0;
 
     FloorBlock mk(double x, double w) {
       final b = FloorBlock(
@@ -312,7 +310,6 @@ class Zone4Controller extends ZoneBase {
     _spikes.resetState();
   }
 
-  // 2) Yer tushganda tegishli tugmani ham tushirish yordamchisi
   void _dropButtonForPit(int buttonIndex) {
     if (buttonIndex >= 0 && buttonIndex < buttons.length) {
       buttons[buttonIndex].triggerFall();
@@ -345,7 +342,7 @@ class Zone4Controller extends ZoneBase {
     if (_pitAArmed && !_pitADropped && footX < _b1 - 6) {
       _pitADropped = true;
       _pitA.triggerFallAnim();
-      _dropButtonForPit(0); // 1-tugma ham tushadi
+      _dropButtonForPit(0);
       game.onBanner?.call('Yer tushdi! Sakrang!');
     }
 
@@ -354,13 +351,13 @@ class Zone4Controller extends ZoneBase {
     if (_pitCArmed && !_pitCDropped && _aboutToLand(p, _pitCx, _pitCw)) {
       _pitCDropped = true;
       _pitC.triggerFallAnim();
-      _dropButtonForPit(1); // 2-tugma ham tushadi
+      _dropButtonForPit(1);
       game.onBanner?.call('Yer tushdi!');
     }
     if (_pitBArmed && !_pitBDropped && _aboutToLand(p, _pitBx, _pitBw)) {
       _pitBDropped = true;
       _pitB.triggerFallAnim();
-      _dropButtonForPit(2); // 3-tugma ham tushadi
+      _dropButtonForPit(2);
       game.onBanner?.call('Tagidagi yer tushdi!');
     }
   }
