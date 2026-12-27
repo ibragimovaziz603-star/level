@@ -10,12 +10,13 @@ import 'zones_art.dart';
 const double _mapW = 1306;
 const double _mapH = 687;
 
-const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312, 400, 300];
+const List<double> _syPattern = [360, 292, 385, 297, 380, 292, 382, 422, 312, 400, 300, 390];
 
 const double _zone8X = 1320;
 const double _zone9X = 1520;
 const double _zone10X = 1700;
 const double _zone11X = 1880;
+const double _zone12X = 2060;
 const double _panShift = 320;
 
 class ZonesScreen extends StatefulWidget {
@@ -54,14 +55,15 @@ class _ZonesScreenState extends State<ZonesScreen>
     'Oddiy zona — tuzoqlarsiz, faqat eshikka yuring',
     'Qiyin zona: bombalar, qulaydigan yer, uzun to\'siq va qochuvchi eshik',
     '3 qavatli eng qiyin zona: lava, siljiydigan platformalar va qulaydigan toshlar',
+    '2 qavatli: dumalaydigan toshlar, arra, lazer va quvuvchi devor',
   ];
 
-  final int _count = 11;
+  final int _count = 12;
 
   late final AnimationController _pan = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 350),
-    upperBound: 2.0,
+    upperBound: 2.5,
   );
 
   final ValueNotifier<double> _time = ValueNotifier<double>(0);
@@ -164,8 +166,10 @@ class _ZonesScreenState extends State<ZonesScreen>
       x = _zone9X;
     } else if (i == 9) {
       x = _zone10X;
-    } else {
+    } else if (i == 10) {
       x = _zone11X;
+    } else {
+      x = _zone12X;
     }
     return Offset(x - _pan.value * _panShift, _syPattern[i]);
   }
@@ -183,7 +187,7 @@ class _ZonesScreenState extends State<ZonesScreen>
     } else if (v > 200) {
       step = (_pan.value / 0.5).ceil() - 1;
     }
-    final target = step.clamp(0, 4) * 0.5;
+    final target = step.clamp(0, 5) * 0.5;
     _pan.animateTo(target, curve: Curves.easeOut);
   }
 
@@ -878,6 +882,7 @@ class _MapPainter extends CustomPainter {
     _farZone(canvas, 8, 0.5);
     _farZone(canvas, 9, 1.0);
     _farZone(canvas, 10, 1.5);
+    _farZone(canvas, 11, 2.0);
   }
 
   void _zone(Canvas canvas, int i) {

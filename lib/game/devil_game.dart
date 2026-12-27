@@ -8,6 +8,7 @@ import '../zones/zone_base.dart';
 import '../zones/zone_1.dart';
 import '../zones/zone_10.dart';
 import '../zones/zone_11.dart';
+import '../zones/zone_12.dart';
 import '../zones/zone_2.dart';
 import '../zones/zone_3.dart';
 import '../zones/zone_4.dart';
@@ -145,6 +146,8 @@ class DevilPixelGame extends FlameGame {
         return Zone10Controller(this);
       case 11:
         return Zone11Controller(this);
+      case 12:
+        return Zone12Controller(this);
       default:
         return Zone1Controller(this);
     }
