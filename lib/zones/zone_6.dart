@@ -157,6 +157,11 @@ class CollapsingPlatform extends PositionComponent {
 class Zone6Controller extends ZoneBase {
   Zone6Controller(super.game);
 
+  // ===== Qora devorlar (5-zonadagidek) =====
+  static const double _sideW = 48; // yon devorlar kengligi
+  static const double _ceilY = 190; // tepa devorning pastki cheti
+  late RectangleComponent _top, _left, _right;
+
   static const double _spikeX = 320;
   static const double _spikeZone = 64;
   static const List<double> _rockXs = [];
@@ -177,7 +182,7 @@ class Zone6Controller extends ZoneBase {
   static const double _newBoxW = 90.0;
   static const double _newBoxH = 50.0;
   static const double _newBoxStartX = 520.0;
-  static const double _newBoxTargetX = 400.0;
+  static const double _newBoxTargetX = 376.0; // 144 piksel suriladi (eski 120 dan 1.2 baravar ko'p)
   static const double _newBoxSlideSpeed = 600.0;
   static const double _newBoxRise = 60.0;
   static const double _newBoxRiseTime = 0.15;
@@ -323,12 +328,25 @@ class Zone6Controller extends ZoneBase {
     game.blocks.add(_box2);
     game.add(_box2);
 
+    // tor ekranda eshik o'ng devor ostida qolmasligi uchun chapga suriladi
+    final doorX = (game.size.x - _sideW - 30 - 56).clamp(1150.0, 1220.0);
     game.finishDoor = FinishDoorComponent(
-      position: Vector2(1220, gy - 76),
+      position: Vector2(doorX, gy - 76),
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1270;
+
+    RectangleComponent black() => RectangleComponent(
+      paint: Paint()..color = _groundColor,
+      priority: 20,
+    );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
+    _layoutWalls();
 
     reset();
   }
@@ -409,6 +427,32 @@ class Zone6Controller extends ZoneBase {
     return block;
   }
 
+  /// O'ng devorning chap cheti (eshikni yopib qo'ymaydi).
+  double get _rightWallX => math.max(
+    game.size.x - _sideW,
+    game.finishDoor.position.x + game.finishDoor.size.x + 12,
+  );
+
+  /// Devorlar ekran o'lchamiga moslashadi.
+  void _layoutWalls() {
+    final w = math.max(game.size.x, _rightWallX + _sideW);
+    final h = game.groundY - _ceilY + 1;
+    _top.position.setValues(0, -500);
+    _top.size.setValues(w, _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+  }
+
+  /// O'yinchi devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = _rightWallX - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
+  }
+
   void _collidePlatform() {
     if (!_platform.visible || _platGone || _platform.gone) {
       _playerOnPlat = false;
@@ -454,7 +498,9 @@ class Zone6Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     _collidePlatform();
 

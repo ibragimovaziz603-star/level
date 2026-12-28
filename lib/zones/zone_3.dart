@@ -11,9 +11,13 @@ class Zone3Controller extends ZoneBase {
 
   static const Color _bgColor = Color(0xFFF2AC00);
 
+  // DEVORLAR (tepa va ikki yon)
+  static const double _sideW = 48.0;
+  static const double _ceilY = 190.0;
+
   static const double _doorX = 1120.0;
   static const double _doorRestY = 445.0 - 76.0;
-  static const double _doorTopY = 45.0;
+  static const double _doorTopY = _ceilY + 10.0; // tepa devor ostida qoladi
 
   static const double _btnX = 300.0;
   static const double _btnW = 26.0;
@@ -51,6 +55,7 @@ class Zone3Controller extends ZoneBase {
   late FloorBlock _wall;
   late FloorBlock _finalWall;
   late ButtonComponent _btn;
+  late RectangleComponent _top, _left, _right;
   FloorButton? _kinopka; // tug‘ilgan joydagi (keyin chiqadi, BOMBA)
   FloorButton? _midKinopka; // o‘rtadagi (avval BOMBA, keyin eshikni tushiradi)
   bool _swapped = false;
@@ -85,6 +90,10 @@ class Zone3Controller extends ZoneBase {
 
   int deaths = 0;
   String _cause = '';
+
+  /// Eshik surilgandan keyin ham o‘ng devorga tegmaydigan boshlang‘ich joy.
+  double get _doorStartX =>
+      min(_doorX, game.size.x - _sideW - 56.0 - _doorSlideDistance - 20.0);
 
   /// Eshik surilib bo‘lgach, o‘yinchi eshikning yangi joyiga yaqin bo‘lsa true.
   @override
@@ -152,14 +161,43 @@ class Zone3Controller extends ZoneBase {
     game.add(_btn);
 
     final door = FinishDoorComponent(
-      position: Vector2(_doorX, _doorRestY),
+      position: Vector2(_doorStartX, _doorRestY),
       size: Vector2(56.0, 76.0),
     );
     game.finishDoor = door;
     game.add(door);
     _doorY = _doorRestY;
-    _doorBaseX = _doorX;
-    _doorFinalX = _doorX;
+    _doorBaseX = _doorStartX;
+    _doorFinalX = _doorStartX;
+
+    RectangleComponent black() => RectangleComponent(
+          paint: Paint()..color = const Color(0xFF050505),
+          priority: 10,
+        );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
+  }
+
+  /// Devorlar ekran o‘lchamiga moslashadi.
+  void _layoutWalls() {
+    final double w = game.size.x;
+    _top.size.setValues(w, _ceilY);
+    _left.position.setValues(0.0, _ceilY - 1.0);
+    _left.size.setValues(_sideW, game.groundY - _ceilY + 2.0);
+    _right.position.setValues(w - _sideW, _ceilY - 1.0);
+    _right.size.setValues(_sideW, game.groundY - _ceilY + 2.0);
+  }
+
+  /// O‘yinchi devorlar orasida qoladi.
+  void _keepInside() {
+    final pl = game.player;
+    final double maxX = game.size.x - _sideW - pl.size.x;
+    game.maxPlayerX = maxX;
+    pl.position.x = pl.position.x.clamp(_sideW, maxX);
   }
 
   @override
@@ -201,8 +239,8 @@ class Zone3Controller extends ZoneBase {
     _doorReached = false;
     _doorSliding = false;
     _doorSlideProgress = 0.0;
-    _doorBaseX = _doorX;
-    _doorFinalX = _doorX;
+    _doorBaseX = _doorStartX;
+    _doorFinalX = _doorStartX;
 
     _trapKinopkaShown = false;
     _trapKinopka?.removeFromParent();
@@ -214,7 +252,7 @@ class Zone3Controller extends ZoneBase {
     final door = game.finishDoor;
     if (door != null) {
       door.visible = true;
-      door.position = Vector2(_doorX, _doorY);
+      door.position = Vector2(_doorStartX, _doorY);
       door.isOpen = false;
       door.openProgress = 0.0;
     }
@@ -293,7 +331,9 @@ class Zone3Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final door = game.finishDoor;
     if (door == null) return;
@@ -374,7 +414,7 @@ class Zone3Controller extends ZoneBase {
     }
 
     // Devor tekshiruvi faqat devor ko‘rinib turganda va eshikdan uzoqda
-    if (_wall.visible && !_wall.falling && cx < _doorX - 200.0) {
+    if (_wall.visible && !_wall.falling && cx < _doorStartX - 200.0) {
       final double wallLeft = _wall.position.x;
       final double wallRight = _wall.position.x + _wall.size.x;
       final double playerRight = pl.position.x + pl.size.x;
@@ -390,7 +430,10 @@ class Zone3Controller extends ZoneBase {
       }
     }
 
-    if (_wall.visible && !_wall.falling && pl.vy < 0.0 && cx < _doorX - 200.0) {
+    if (_wall.visible &&
+        !_wall.falling &&
+        pl.vy < 0.0 &&
+        cx < _doorStartX - 200.0) {
       final double wallLeft = _wall.position.x;
       final double wallRight = _wall.position.x + _wall.size.x;
       final double playerRight = pl.position.x + pl.size.x;
@@ -404,7 +447,7 @@ class Zone3Controller extends ZoneBase {
 
     const double spawnBtnX = _kinopkaX + _kinopkaW / 2.0;
 
-    if (!_doorRaised && !_doorLowered && cx >= _doorX - 150.0) {
+    if (!_doorRaised && !_doorLowered && cx >= _doorStartX - 150.0) {
       _doorRaised = true;
     }
 

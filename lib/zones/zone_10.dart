@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../game/blocks.dart';
@@ -43,11 +44,13 @@ class Zone10Controller extends ZoneBase {
   static const double _pit2X = 1100, _pit2W = 80; // sakrab o'tiladigan chuqur
   static const double _wallX = 780;
   static const double _doorX = 980; // boshlang'ich eshik
-  static const double _doorAwayX = 1200; // qochgan joyi
+  late double _doorAwayX; // qochgan joyi (ekranga qarab)
   static const double _doorMidX = 612; // oxirgi joy (o'rtada)
   static const double _doorButtonX = 850; // eshikni tushiradigan tugma
-  static const double _farBombX = 1415; // o'ng chetdagi bomba tugma
-  static const double _doorUp = 250;
+
+  // ===== QORA DEVORLAR =====
+  static const double _sideW = 48;
+  late RectangleComponent _top, _left, _right;
   static const double _doorSpeed = 900;
   static const double _edgeGrace = 0.18;
 
@@ -69,10 +72,36 @@ class Zone10Controller extends ZoneBase {
   final List<Vector2> _path = [];
 
   double get _doorY => game.groundY - 76;
+  double get _ceilY => math.min(190.0, game.groundY - 250);
+  double get _rightWallX =>
+      math.max(game.size.x - _sideW, _doorAwayX + 56 + 12);
+
+  void _layoutWalls() {
+    final w = math.max(game.size.x, _rightWallX + _sideW);
+    // yon devorlar pastgacha: yer yo'qolganda ham tagi ochilib qolmaydi
+    final h = game.groundY - _ceilY + 1500;
+    _top.position.setValues(0, -500);
+    _top.size.setValues(w, _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+  }
+
+  /// O'yinchi yon devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = _rightWallX - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
+  }
 
   @override
   void load() {
     final gy = game.groundY;
+    // eshik chuqurdan o'ngda, lekin o'ng devordan oldinda
+    _doorAwayX = (game.size.x - _sideW - 12 - 56)
+        .clamp(_pit2X + _pit2W + 4, 1200.0);
 
     game.add(RectangleComponent(
       position: Vector2(0, -500),
@@ -90,12 +119,13 @@ class Zone10Controller extends ZoneBase {
     _bridge = _addBlock(_pit1X, _pit1W, height: 14);
 
     _bomb1 = _Button(220, gy);
-    _pitButtons = [_Button(165, gy), _Button(90, gy), _Button(20, gy)];
+    // chap devor ostida qolmasligi uchun o'ngga surilgan
+    _pitButtons = [_Button(180, gy), _Button(125, gy), _Button(68, gy)];
     _wallButtons = [_Button(690, gy), _Button(610, gy)];
     _wallBomb = _Button(735, gy);
     _bomb2 = _Button(850, gy);
     _doorBomb = _Button(1030, gy); // birinchi eshikdan o'ngroqda
-    _farBomb = _Button(_farBombX, gy);
+    _farBomb = _Button(_rightWallX - 36, gy); // o'ng devor yonida
     _doorButton = _Button(_doorButtonX, gy);
     _allButtons = [
       _bomb1,
@@ -117,7 +147,15 @@ class Zone10Controller extends ZoneBase {
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1480; // o'ngdagi bombagacha yura olsin
+    RectangleComponent black() => RectangleComponent(
+      paint: Paint()..color = const Color(0xFF050505),
+      priority: 20,
+    );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.addAll([_top, _left, _right]);
+    _layoutWalls();
 
     reset();
   }
@@ -202,7 +240,9 @@ class Zone10Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final p = game.player;
     final gy = game.groundY;
@@ -312,7 +352,7 @@ class Zone10Controller extends ZoneBase {
     _moveDoor(dt);
     if (_path.isNotEmpty) return;
 
-    final highY = _doorY - _doorUp;
+    final highY = _ceilY; // eshik tepa devorga tegib to'xtaydi
 
     switch (_doorPhase) {
       case 0: // yetay deganda qochadi

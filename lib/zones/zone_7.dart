@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../game/blocks.dart';
@@ -32,8 +33,15 @@ class TriangleSpike extends PositionComponent {
 class Zone7Controller extends ZoneBase {
   Zone7Controller(super.game);
 
+  // Hamma tuzoqlar shuncha chapga surilgan
+  static const double _shift = 70;
+
+  // ===== QORA DEVORLAR (5-zonadagidek) =====
+  static const double _sideW = 48;
+  late RectangleComponent _top, _left, _right;
+
   // ===== 1-2 TUZOOQLAR =====
-  static const double _pitX = 420;
+  static const double _pitX = 420 - _shift;
   static const double _pitW = 90;
   static const double _wallW = 50;
   static const double _wallH = 160;
@@ -49,7 +57,7 @@ class Zone7Controller extends ZoneBase {
   static const double _boxSlideSpeed = 600.0;
 
   // ===== 3-TUZOQ: KATTA DEVOR =====
-  static const double _bigWallX = 640;
+  static const double _bigWallX = 640 - _shift;
   static const double _bigWallW = 70;
   static const double _bigWallH = 220;
   static const double _bigWallRiseTime = 0.12;
@@ -61,12 +69,12 @@ class Zone7Controller extends ZoneBase {
   // ===== 4-TUZOQ: ZINAPOYA =====
   static const int _stairCount = 5;
   static const double _stairW = 50;
-  static const double _stairH = 55;
-  static const double _stairX = 700;
+  static const double _stairH = 25; // past: tepa devor ostiga sig'ishi uchun
+  static const double _stairX = 700 - _shift;
   static const double _stairDelay = 0.08;
 
   // ===== 5-TUZOQ: TIKANLAR =====
-  static const double _spikeStartX = 530;
+  static const double _spikeStartX = 530 - _shift;
   static const double _spikeW = 15;
   static const double _spikeH = 23;
   static const int _firstSpikeCount = 3;
@@ -77,15 +85,11 @@ class Zone7Controller extends ZoneBase {
   static const double _stairSpikeDelay = 0.25;
 
   // ===== 6-TUZOQ: YER YO'QOLISHI =====
-  static const double _dropStartX = 950;
-  static const double _dropEndX = 1380;
-  static const double _dropW = 430;
+  static const double _dropStartX = 950 - _shift;
 
-  // ✅ 0.30 sekunddan keyin majburiy yer yo'qoladi
-  static const double _rightFloorDropDelay = 0.30;
   static const double _rightFloorDropTime = 2.0;
 
-  static const double _doorX = 1380;
+  late double _doorX; // ekran kengligiga qarab hisoblanadi
 
   // ===== BLOKLAR =====
   late FloorBlock _floorLeft;
@@ -137,8 +141,8 @@ class Zone7Controller extends ZoneBase {
   bool _stairSpikesSpawned = false;
   double _stairSpikesTimer = 0;
 
-  bool _userOnTopStair = false;
-  double _dropTimer = 0;
+  bool _userOnTopStair = false; // 5-zinada turdi
+  bool _jumpedFromTop = false; // 5-zinadan sakradi
   bool _dropDropped = false;
 
   @override
@@ -171,12 +175,15 @@ class Zone7Controller extends ZoneBase {
       return b;
     }
 
+    // eshik o'ng devor ostida qolmasligi uchun ekranga moslashadi
+    _doorX = (game.size.x - _sideW - 12 - 56).clamp(1150.0, 1310.0);
+
     _floorLeft = mk(0, _pitX);
     _pitFloor = mk(_pitX, _pitW);
 
     _floorRight = mk(_pitX + _pitW, _dropStartX - (_pitX + _pitW));
-    _dropFloor = mk(_dropStartX, _dropW);
-    mk(_dropEndX, 2400 - _dropEndX);
+    _dropFloor = mk(_dropStartX, _doorX - _dropStartX);
+    mk(_doorX, 2400 - _doorX);
 
     _wall = FloorBlock(
       baseX: _pitX + _pitW,
@@ -268,7 +275,44 @@ class Zone7Controller extends ZoneBase {
     );
     game.add(game.finishDoor);
 
-    game.maxPlayerX = 1430;
+    RectangleComponent black() => RectangleComponent(
+      paint: Paint()..color = const Color(0xFF050505),
+      priority: 20,
+    );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
+    _layoutWalls();
+  }
+
+  /// Tepa devor 5-pog'onada turgan o'yinchini yopib qo'ymasligi kerak.
+  double get _ceilY => math.max(
+    24.0,
+    math.min(190.0, game.groundY - _stairCount * _stairH - 130),
+  );
+
+  double get _rightWallX => math.max(game.size.x - _sideW, _doorX + 56 + 12);
+
+  void _layoutWalls() {
+    final w = math.max(game.size.x, _rightWallX + _sideW);
+    final h = game.groundY - _ceilY + 1;
+    _top.position.setValues(0, -500);
+    _top.size.setValues(w, _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+  }
+
+  /// O'yinchi devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = _rightWallX - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
   }
 
   @override
@@ -307,7 +351,7 @@ class Zone7Controller extends ZoneBase {
     _stairSpikesTimer = 0;
 
     _userOnTopStair = false;
-    _dropTimer = 0;
+    _jumpedFromTop = false;
     _dropDropped = false;
 
     _wall.visible = false;
@@ -340,7 +384,9 @@ class Zone7Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final p = game.player;
     final isFrozen = game.frozen;
@@ -670,27 +716,28 @@ class Zone7Controller extends ZoneBase {
       }
     }
 
-    // ===== 9. 5-POG'ONAGA CHIQQACH → YER YO'QOLADI (0.30s majburiy) =====
-    // ✅ User 5-pog'ona yoki undan yuqoriga chiqishi bilan trigger bo'ladi
-    // ✅ 0.30s dan keyin MAJBURIY _dropFloor.visible = false
-    const topStairX = _stairX + 4 * _stairW; // 5-pog'ona boshi
-    const topStairRight = topStairX + _stairW;
-    const topStairY = 445 - 5 * _stairH;
+    // ===== 9. 5-POG'ONADAN SAKRAB, TUSHAYOTGANDA YER YO'QOLADI =====
+    const topStairX = _stairX + 4 * _stairW;
+    final topStairY = game.groundY - 5 * _stairH;
 
-    // Trigger: user 5-pog'onaga chiqdi (x >= topStairX) yoki undan yuqoriga
-    // sakradi (y + size.y <= topStairY + 25) — ikki shartdan biri bo'lsa ishlaydi
-    final onTopStair = p.position.x >= topStairX - 10 &&
-        p.position.x <= topStairRight + 10 &&
-        p.position.y + p.size.y <= topStairY + 25;
+    // 1) o'yinchi 5-pog'ona ustida turdi
+    final onTopStair = p.grounded &&
+        p.position.x + p.size.x > topStairX &&
+        p.position.x < topStairX + _stairW &&
+        (p.position.y + p.size.y - topStairY).abs() < 6;
+    if (onTopStair) _userOnTopStair = true;
 
-    if (onTopStair && !_userOnTopStair) {
-      _userOnTopStair = true;
-      _dropTimer = _rightFloorDropDelay; // 0.30s
-    }
+    // 2) u yerdan sakradi
+    if (_userOnTopStair && p.vy < 0) _jumpedFromTop = true;
 
-    if (_userOnTopStair && !_dropDropped) {
-      _dropTimer -= dt;
-      if (_dropTimer <= 0) {
+    // sakramay o'ngga yurib tushsa: yerga tekkan paytda
+    final walkedDown = _userOnTopStair &&
+        p.position.x + p.size.x * 0.5 > topStairX + _stairW &&
+        p.position.y + p.size.y >= game.groundY - 6;
+
+    // 3) sakrab tushayotganda yoki yurib tushganda yer yo'qoladi
+    if (!_dropDropped) {
+      if ((_jumpedFromTop && p.vy > 0) || walkedDown) {
         _dropDropped = true;
         _dropFloor.visible = false;
         _safeBanner('Yer yo\'qoldi! 2 soniya...');

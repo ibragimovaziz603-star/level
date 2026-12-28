@@ -1,4 +1,6 @@
+import 'dart:math';
 import 'package:flame/components.dart';
+import 'package:flutter/material.dart';
 import '../game/devil_game.dart';
 import '../game/blocks.dart';
 import '../game/entities.dart';
@@ -7,19 +9,33 @@ import 'zone_base.dart';
 class Zone2Controller extends ZoneBase {
   Zone2Controller(super.game);
 
+  // ===== DEVORLAR =====
+  static const double _wallW = 48; // yon devorlar kengligi
+  static const double _ceilY = 190; // tepa devorning pastki cheti
+
+  /// Eshik va tuzoqlar chap devorga tegmasligi uchun shuncha o'ngga surilgan.
+  static const double _off = 60;
+
+  late RectangleComponent _top, _left, _right;
+
   int stage = 0;
   double _recoverTimer = 0;
 
   @override
   bool get canFinish => stage >= 6;
 
+  double get _startDoorX => 820 + _off;
+
+  /// Oxirgi eshik joyi: tor ekranda ham o'ng devor ichiga kirmaydi.
+  double get _endDoorX => min(1060 + _off, game.size.x - _wallW - 56 - 30);
+
   @override
   void load() {
     const defs = [
-      (0.0, 72.0),
-      (72.0, 83.0),
-      (155.0, 80.0),
-      (235.0, 2165.0),
+      (0.0, 72.0 + _off),
+      (72.0 + _off, 83.0),
+      (155.0 + _off, 80.0),
+      (235.0 + _off, 2165.0),
     ];
     for (final (bx, bw) in defs) {
       final blk = FloorBlock(
@@ -27,20 +43,20 @@ class Zone2Controller extends ZoneBase {
         baseY: game.groundY,
         baseWidth: bw,
         height: 700,
-        showSteps: true,
+        showSteps: false,
       );
       game.blocks.add(blk);
       game.add(blk);
     }
 
     game.finishDoor = FinishDoorComponent(
-      position: Vector2(820, game.groundY - 76),
+      position: Vector2(_startDoorX, game.groundY - 76),
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
 
     game.z2Wall = TempWallComponent(
-      position: Vector2(72, game.groundY - 175),
+      position: Vector2(72 + _off, game.groundY - 175),
       size: Vector2(36, 175),
       onExpired: () {
         for (final b in game.blocks) {
@@ -50,6 +66,35 @@ class Zone2Controller extends ZoneBase {
       },
     );
     game.add(game.z2Wall!);
+
+    RectangleComponent black() => RectangleComponent(
+          paint: Paint()..color = const Color(0xFF050505),
+          priority: 10,
+        );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
+  }
+
+  /// Devorlar ekran o'lchamiga moslashadi.
+  void _layoutWalls() {
+    final w = game.size.x;
+    _top.size.setValues(w, _ceilY);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_wallW, game.groundY - _ceilY + 2);
+    _right.position.setValues(w - _wallW, _ceilY - 1);
+    _right.size.setValues(_wallW, game.groundY - _ceilY + 2);
+  }
+
+  /// O'yinchi devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = game.size.x - _wallW - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_wallW, maxX);
   }
 
   void _restoreFirstGapOnly() {
@@ -76,7 +121,7 @@ class Zone2Controller extends ZoneBase {
     for (final b in game.blocks) {
       b.restoreGeometry();
     }
-    game.finishDoor.position = Vector2(820, game.groundY - 76);
+    game.finishDoor.position = Vector2(_startDoorX, game.groundY - 76);
     game.finishDoor.isOpen = false;
     game.finishDoor.openProgress = 0;
     game.z2Wall?.active = false;
@@ -85,23 +130,29 @@ class Zone2Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final centerX = game.player.position.x + game.player.size.x * 0.5;
 
     if (stage == 0 && centerX >= game.finishDoor.position.x - 30) {
       stage = 1;
-      game.finishDoor.position = Vector2(18, game.groundY - 76);
+      game.finishDoor.position = Vector2(18 + _off, game.groundY - 76);
       game.onBanner?.call('Eshik chap tomonda paydo bo\'ldi!');
     }
 
-    if (stage == 1 && centerX <= 270 && game.blocks.length > 2) {
+    if (stage == 1 && centerX <= 270 + _off && game.blocks.length > 2) {
       stage = 2;
       game.blocks[2].visible = false;
       game.onBanner?.call('Oldingizda yer yo\'qoldi!');
     }
 
-    if (stage == 2 && !game.player.grounded && centerX >= 140 && centerX <= 295 && game.blocks.length > 1) {
+    if (stage == 2 &&
+        !game.player.grounded &&
+        centerX >= 140 + _off &&
+        centerX <= 295 + _off &&
+        game.blocks.length > 1) {
       stage = 3;
       _recoverTimer = 1.2;
       game.blocks[1].triggerFallAnim();
@@ -117,7 +168,10 @@ class Zone2Controller extends ZoneBase {
       }
     }
 
-    if (stage == 4 && !game.player.grounded && centerX >= 135 && centerX <= 290) {
+    if (stage == 4 &&
+        !game.player.grounded &&
+        centerX >= 135 + _off &&
+        centerX <= 290 + _off) {
       stage = 5;
       _hideWallSideGround();
       game.z2Wall?.spawnFor(1.5);
@@ -129,7 +183,7 @@ class Zone2Controller extends ZoneBase {
         wallGone &&
         centerX <= game.finishDoor.position.x + game.finishDoor.size.x + 36) {
       stage = 6;
-      game.finishDoor.position = Vector2(1060, game.groundY - 76);
+      game.finishDoor.position = Vector2(_endDoorX, game.groundY - 76);
       game.onBanner?.call('Eshik yana o\'ng tomonga qaytib qoldi! Oxirigacha yuguring!');
     }
   }

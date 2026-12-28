@@ -158,19 +158,31 @@ class SpikeStrip extends PositionComponent {
 class Zone4Controller extends ZoneBase {
   Zone4Controller(super.game);
 
+  // ===== DEVORLAR VA EKRAN SILJISHI =====
+  static const double _sideW = 48.0; // yon devorlar kengligi
+  static const double _ceilY = 170.0; // tepa devorning pastki cheti
+  static const double _minScroll = 130.0; // eshik ko'chganda kamida shuncha siljiydi
+  static const double _scrollTime = 1.1; // siljish davomiyligi (s)
+
+  /// Butun o'yin maydoni shu ichida, ekran siljishi uchun.
+  final PositionComponent _stage = PositionComponent();
+  late RectangleComponent _top, _left, _right;
+  double _scrollT = 0;
+  double _scroll = 0;
+
   static const double _b1 = 248.0;
   static const double _b2 = 440.0;
   static const double _b3 = 700.0;
   static const List<double> buttonXs = [_b1, _b2, _b3];
 
-  static const double _pitAx = 120.0; // 166 -> 120 (chaproqqa)
-  static const double _pitAw = 100.0; // 56 -> 100 (kengroq)
+  static const double _pitAx = 120.0;
+  static const double _pitAw = 100.0;
 
   static const double _pitCw = 110.0;
   static const double _pitCx = _b2 - _pitCw / 2;
 
   static const double _pitBw = 110.0;
-  static const double _pitBx = _b3 + 200.0; // 645 -> 720 (o'ngroqqa)
+  static const double _pitBx = _b3 + 200.0;
 
   static const double _dropHeight = 90.0;
   static const double _dropMargin = 70.0;
@@ -215,12 +227,12 @@ class Zone4Controller extends ZoneBase {
   // ===== Orqadan chiqadigan quti =====
   static const double _boxW = 90.0;
   static const double _boxH = 50.0;
-  static const double _boxGap = 8.0; // o'yinchi bilan quti orasi
+  static const double _boxGap = 8.0;
   static const double _boxSpeed = 560.0;
   static const double _boxRiseTime = 0.15;
   static const double _boxSinkTime = 1.6;
   static const double _boxSinkDepth = 80.0;
-  static const double _pitBTrigger = 80.0; // chuqurga shuncha qolganda yer tushadi
+  static const double _pitBTrigger = 80.0;
 
   late FloorBlock _box;
   bool _boxRising = false;
@@ -233,16 +245,15 @@ class Zone4Controller extends ZoneBase {
 
   @override
   void load() {
-    game.add(
+    game.add(_stage);
+    _stage.add(
       RectangleComponent(
-        position: Vector2(0, -500),
-        size: Vector2(2400, 2000),
+        position: Vector2(-500, -500),
+        size: Vector2(4000, 2000),
         paint: Paint()..color = const Color(0xFFF2AC00),
         priority: -1000,
       ),
     );
-
-    game.maxPlayerX = 1430.0;
 
     FloorBlock mk(double x, double w) {
       final b = FloorBlock(
@@ -254,7 +265,7 @@ class Zone4Controller extends ZoneBase {
         theme: FloorTheme.darkBrown,
       );
       game.blocks.add(b);
-      game.add(b);
+      _stage.add(b);
       return b;
     }
 
@@ -278,17 +289,17 @@ class Zone4Controller extends ZoneBase {
     );
     _box.visible = false;
     game.blocks.add(_box);
-    game.add(_box);
+    _stage.add(_box);
 
     _doorMoved = false;
     game.finishDoor = FinishDoorComponent(
       position: Vector2(_firstDoorX, game.groundY - 76),
       size: Vector2(56, 76),
     );
-    game.add(game.finishDoor);
+    _stage.add(game.finishDoor);
 
     _spikes = SpikeStrip(x: _spikeX, groundY: game.groundY, count: _spikeCount);
-    game.add(_spikes);
+    _stage.add(_spikes);
 
     for (int i = 0; i < buttonXs.length; i++) {
       final b = FloorButton(
@@ -297,8 +308,20 @@ class Zone4Controller extends ZoneBase {
         groundY: game.groundY,
       );
       buttons.add(b);
-      game.add(b);
+      _stage.add(b);
     }
+
+    // devorlar ekranga qotirilgan, maydon ularning ostida siljiydi
+    RectangleComponent black() => RectangleComponent(
+          paint: Paint()..color = const Color(0xFF050505),
+          priority: 10,
+        );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
   }
 
   @override
@@ -328,6 +351,28 @@ class Zone4Controller extends ZoneBase {
     _boxSliding = false;
     _boxSinking = false;
     _boxTimer = 0.0;
+
+    _scrollT = 0;
+    _scroll = 0;
+    _stage.position.x = 0;
+  }
+
+  /// Devorlarni joylaydi va eshik ko'chgach ekranni o'ngga siljitadi.
+  void _updateScreen(double dt) {
+    final w = game.size.x;
+
+    if (_doorMoved) _scrollT = min(1.0, _scrollT + dt / _scrollTime);
+    // tor ekranda ham eshik o'ng devordan 40 piksel ichkarida qoladi
+    final target = max(_minScroll, doorX + 56 + 40 + _sideW - w);
+    final k = _scrollT * _scrollT * (3 - 2 * _scrollT);
+    _scroll = target * k;
+    _stage.position.x = -_scroll;
+
+    _top.size.setValues(w, _ceilY);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, game.groundY - _ceilY + 1);
+    _right.position.setValues(w - _sideW, _ceilY - 1);
+    _right.size.setValues(_sideW, game.groundY - _ceilY + 1);
   }
 
   void _dropButtonForPit(int buttonIndex) {
@@ -338,8 +383,21 @@ class Zone4Controller extends ZoneBase {
 
   @override
   void update(double dt) {
-    if (game.finished || game.enteringDoor) return;
     final p = game.player;
+    // o'yinchi ham maydon bilan birga siljiydi
+    if (p.isMounted && p.parent != _stage) {
+      p.priority = 3;
+      p.parent = _stage;
+    }
+    _updateScreen(dt);
+    if (game.finished || game.enteringDoor) return;
+
+    // o'yinchi devorlar orasida qoladi
+    final minX = _scroll + _sideW;
+    final maxX = _scroll + game.size.x - _sideW - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(minX, maxX);
+
     final footX = p.position.x + p.size.x * 0.5;
 
     if (_reverseActive) game.reversed = true;

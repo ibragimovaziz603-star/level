@@ -10,8 +10,17 @@ import 'zone_base.dart';
 class Zone9Controller extends ZoneBase {
   Zone9Controller(super.game);
 
-  static const double _doorX = 1120.0;
-  static const double _doorY = 445.0 - 76.0;
+  double _doorX = 1120.0; // tor ekranda chapga suriladi (load ichida)
+  double get _doorY => game.groundY - 76.0;
+
+  // ===== QORA DEVORLAR =====
+  static const double _sideW = 48.0;
+  late RectangleComponent _top, _left, _right;
+  double get _ceilY => min(190.0, game.groundY - 255.0);
+  double get _rightWallX => max(
+    game.size.x - _sideW,
+    _doorX + _doorSlideDistance + 56.0 + 12.0,
+  );
 
   // Qahramon eshikdan qancha o'ngga o'ta oladi
   static const double _maxXMargin = 40.0;
@@ -20,7 +29,7 @@ class Zone9Controller extends ZoneBase {
   static const double _animDur = 0.85;
 
   // 1-bosqich
-  static const double _safeFloorW = 70.0;
+  static const double _safeFloorW = 70.0 + _sideW; // devor ostidagi joy qo'shildi
   static const double _collapseDelay1 = 0.30;
   static const double _restoreDelay1 = 2.00;
 
@@ -35,7 +44,7 @@ class Zone9Controller extends ZoneBase {
   static const double _block2W = 110.0;
   static const double _block2H = 28.0;
   static const double _block2OffsetX = 35.0;
-  static const double _block2OffsetY = 48.0;
+  static const double _block2OffsetY = 40.0;
   static const double _block2SpawnDelay = 0.30;
   static const double _block1RemoveDelay = 1.00;
 
@@ -43,7 +52,7 @@ class Zone9Controller extends ZoneBase {
   static const double _block3W = 110.0;
   static const double _block3H = 28.0;
   static const double _block3OffsetX = 50.0;
-  static const double _block3OffsetY = 55.0;
+  static const double _block3OffsetY = 40.0;
   static const double _block3SpawnDelay = 0.50;
   static const double _block2RemoveDelay = 1.00;
 
@@ -51,7 +60,7 @@ class Zone9Controller extends ZoneBase {
   static const double _block4W = 110.0;
   static const double _block4H = 28.0;
   static const double _block4OffsetX = 45.0;
-  static const double _block4OffsetY = 50.0;
+  static const double _block4OffsetY = 35.0;
   static const double _block4SpawnDelay = 0.50;
   static const double _block4Life = 0.40;
 
@@ -73,7 +82,7 @@ class Zone9Controller extends ZoneBase {
   static const double _block5H = 28.0;
   static const double _block5SpawnDelay = 0.30;
   static const double _block5OffsetX = 40.0;
-  static const double _block5OffsetY = 190.0;
+  static const double _block5OffsetY = 167.0; // Block5 balandligi o'zgarmaydi
   static const double _block3FadeDelay = 0.5;
   static const double _block5FadeDelay = 0.5; // 0.3 -> 0.5
 
@@ -89,7 +98,7 @@ class Zone9Controller extends ZoneBase {
   bool _triggered = false;
   double _animT = 0.0;
   Vector2? _fromPos;
-  final Vector2 _toPos = Vector2(70, 341);
+  Vector2 get _toPos => Vector2(_safeFloorW, game.groundY - 104.0);
 
   bool _respawned = false;
 
@@ -143,8 +152,8 @@ class Zone9Controller extends ZoneBase {
   bool _doorSliding = false;
   bool _doorMoved = false;
   double _doorSlideProgress = 0.0;
-  double _doorBaseX = _doorX;
-  double _doorFinalX = _doorX;
+  double _doorBaseX = 0;
+  double _doorFinalX = 0;
 
   bool _block5SpawnScheduled = false;
   double _block5SpawnTimer = 0.0;
@@ -176,6 +185,9 @@ class Zone9Controller extends ZoneBase {
   @override
   void load() {
     final gy = game.groundY;
+    // surilgandan keyin ham eshik o'ng devor oldida ko'rinib tursin
+    _doorX = (game.size.x - _sideW - 12.0 - 56.0 - _doorSlideDistance)
+        .clamp(1080.0, 1120.0);
 
     _floorSafe = FloorBlock(
       baseX: 0.0,
@@ -216,7 +228,35 @@ class Zone9Controller extends ZoneBase {
     );
     game.add(game.finishDoor!);
 
+    RectangleComponent black() => RectangleComponent(
+      paint: Paint()..color = const Color(0xFF050505),
+      priority: 20,
+    );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.addAll([_top, _left, _right]);
+    _layoutWalls();
+
     _resetAll();
+  }
+
+  void _layoutWalls() {
+    final w = max(game.size.x, _rightWallX + _sideW);
+    // yon devorlar pastgacha: yer yo'qolganda ham tagi ochilib qolmaydi
+    final h = game.groundY - _ceilY + 1500;
+    _top.position.setValues(0, -500);
+    _top.size.setValues(w, _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+  }
+
+  /// O'yinchi yon devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    p.position.x = p.position.x.clamp(_sideW, _rightWallX - p.size.x);
   }
 
   void _resetAll() {
@@ -368,7 +408,9 @@ class Zone9Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final pl = game.player;
 
@@ -774,7 +816,7 @@ class Zone9Controller extends ZoneBase {
         _block6Spawned = true;
         if (_block5 != null) {
           // O'ng uchi _doorX ga teng (platforma chap chegarasi)
-          final bx = _doorX - _block6W; // 1120 - 110 = 1010
+          final bx = _doorX - _block6W;
           // Block6 usti platforma usti bilan bir tekisda (groundY = 445),
           // aks holda qahramon burchakka tiqilib qoladi
           final by = game.groundY;

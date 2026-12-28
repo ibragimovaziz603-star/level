@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 import '../game/blocks.dart';
@@ -62,9 +63,11 @@ class Zone8Controller extends ZoneBase {
   static const double _pit2X = 650, _pit2W = 220;
   static const double _platX = 730, _platW = 60, _platUp = 44;
   static const double _doorX = 1000; // boshlang'ich joy
-  static const double _doorX2 = 1210; // surilgan joy
+  late double _doorX2; // surilgan joy (ekran kengligiga qarab)
   static const double _doorHomeX = 100; // user tug'ilgan joy
-  static const double _doorUp = 250;
+  // ===== QORA DEVORLAR =====
+  static const double _sideW = 48;
+  late RectangleComponent _top, _left, _right;
   static const double _doorSpeed = 900;
   static const double _near = 120;
   static const double _spikeX = 1110, _spikeW = 48;
@@ -89,10 +92,36 @@ class Zone8Controller extends ZoneBase {
   final List<Vector2> _path = []; // eshik yuradigan nuqtalar
 
   double get _doorY => game.groundY - 76;
+  double get _ceilY => math.min(190.0, game.groundY - 250);
+  double get _rightWallX => math.max(game.size.x - _sideW, _doorX2 + 56 + 12);
+
+  // eshik havoda turganda kirib bo'lmaydi
+  @override
+  bool get canFinish => game.finishDoor.position.y >= _doorY - 1;
+
+  void _layoutWalls() {
+    final w = math.max(game.size.x, _rightWallX + _sideW);
+    final h = game.groundY - _ceilY + 1;
+    _top.position.setValues(0, -500);
+    _top.size.setValues(w, _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+  }
+
+  /// O'yinchi yon devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = _rightWallX - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
+  }
 
   @override
   void load() {
     final gy = game.groundY;
+    _doorX2 = (game.size.x - _sideW - 12 - 56).clamp(1170.0, 1210.0);
 
     game.add(RectangleComponent(
       position: Vector2(0, -500),
@@ -109,7 +138,7 @@ class Zone8Controller extends ZoneBase {
     _cover2 = _cover(_pit2X, _pit2W);
 
     _bomb = _Button(_bombX, gy);
-    _startButton = _Button(15, gy);
+    _startButton = _Button(55, gy); // chap devor ostida qolmasin
     _oldButton = _Button(_doorX2 + 8, gy);
     _wall = _Wall(_pit1X + _pit1W, gy);
     _plat = RectangleComponent(
@@ -126,7 +155,15 @@ class Zone8Controller extends ZoneBase {
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1270;
+    RectangleComponent black() => RectangleComponent(
+      paint: Paint()..color = _ground,
+      priority: 20,
+    );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.addAll([_top, _left, _right]);
+    _layoutWalls();
 
     reset();
   }
@@ -187,6 +224,28 @@ class Zone8Controller extends ZoneBase {
     _wallLeft = _wallTime;
   }
 
+  void _collideWall() {
+    if (!_wall.visible) return;
+    final p = game.player;
+    final l = _wall.position.x, r = l + _wall.size.x, t = _wall.position.y;
+    final bottom = p.position.y + p.size.y;
+    final overlaps = p.position.x + p.size.x * 0.75 > l &&
+        p.position.x + p.size.x * 0.25 < r &&
+        bottom > t;
+    if (!overlaps) return;
+
+    if ((_prevBottom ?? bottom) <= t + 4) {
+      // tepasiga tushdi
+      p.position.y = t - p.size.y;
+      p.vy = 0;
+      p.grounded = true;
+    } else if (_prevX < l + _wall.size.x / 2) {
+      p.position.x = l - p.size.x * 0.75; // chapdan urildi
+    } else {
+      p.position.x = r - p.size.x * 0.25; // o'ngdan urildi
+    }
+  }
+
   /// Eshikni nuqtalar bo'ylab yurgizadi
   void _moveDoor(double dt) {
     if (_path.isEmpty) return;
@@ -208,10 +267,14 @@ class Zone8Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     final p = game.player;
     final gy = game.groundY;
+    // chuqur yonidagi devor qattiq: ichidan o'tib bo'lmaydi
+    _collideWall();
     final cx = p.position.x + p.size.x * 0.5;
 
     // Tayoqcha ustida turish (katta chuqur o'rtasida)
@@ -262,12 +325,7 @@ class Zone8Controller extends ZoneBase {
     }
     if (_wall.visible) {
       _wallLeft -= dt;
-      final wallRect = Rect.fromLTWH(_wall.position.x, _wall.position.y, _wall.size.x, _wall.size.y);
-      if (_wallLeft <= 0) {
-        _wall.visible = false;
-      } else if (body.overlaps(wallRect)) {
-        _fallX = _pit1X + _pit1W / 2;
-      }
+      if (_wallLeft <= 0) _wall.visible = false;
     }
     // 3. Katta chuqur
     if (cx >= _pit2X - 70) {
@@ -311,7 +369,7 @@ class Zone8Controller extends ZoneBase {
 
     final door = game.finishDoor.position;
     final near = (cx - (door.x + 28)).abs() < _near;
-    final highY = _doorY - _doorUp;
+    final highY = _ceilY; // eshik tepa devorga tegib to'xtaydi
 
     switch (_phase) {
       case 0: // yaqinlashsa suriladi

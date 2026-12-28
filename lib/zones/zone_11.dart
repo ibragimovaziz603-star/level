@@ -101,12 +101,47 @@ class _Wall extends PositionComponent {
   }
 }
 
+/// Lift: ustki supacha va uning ostidagi ustun
+class _Lift extends PositionComponent {
+  static const double plateW = 90, plateH = 12, poleW = 18;
+  bool visible = false;
+  double cx = 0, top = 0, foot = 0, fade = 1;
+
+  _Lift() : super(priority: 4);
+
+  @override
+  void render(Canvas canvas) {
+    if (!visible) return;
+    final paint = Paint()..color = const Color(0xFF050505).withValues(alpha: fade);
+    canvas.drawRect(Rect.fromLTWH(cx - plateW / 2, top, plateW, plateH), paint);
+    final h = foot - top - plateH;
+    if (h > 0) {
+      canvas.drawRect(Rect.fromLTWH(cx - poleW / 2, top + plateH, poleW, h), paint);
+    }
+  }
+}
+
 /// ZONA 11: 3 qavat
 class Zone11Controller extends ZoneBase {
   Zone11Controller(super.game);
 
-  static const double _slideTime = 0.9;
-  static const double _slideH = 750;
+  // ===== QORA DEVORLAR =====
+  static const double _sideW = 48;
+  late RectangleComponent _topL, _topR, _left, _right;
+
+  // ===== LIFT =====
+  static const double _holeW = 104; // tepada / polda ochiladigan yo'l
+  static const double _appearTime = 0.35; // lift chiqishi
+  static const double _riseTime = 1.1; // tepaga ko'tarilish
+  static const double _fadeTime = 0.25; // qavat almashishi
+  static const double _arriveTime = 0.9; // yangi qavatga chiqib kelish
+  static const double _closeTime = 0.8; // lift yo'qolib, yo'l yopilishi
+  late _Lift _lift;
+  late RectangleComponent _floorHole, _fade;
+  int _liftPhase = 0; // 0 = lift ishlamayapti
+  double _liftT = 0;
+  double _liftX = 0; // lift markazi
+  double _ceilHole = 0, _floorGap = 0; // ochilgan yo'l kengligi
   static const double _black = 700;
 
   // Devor faqat shu oraliqdan sakralganda chiqadi.
@@ -120,12 +155,9 @@ class Zone11Controller extends ZoneBase {
   double? _fallX;
   bool _doorFled = false;
 
-  double _slide = -1;
-  double _lastOff = 0;
   final Vector2 _from = Vector2.zero();
 
   final List<PositionComponent> _parts = [];
-  List<PositionComponent> _oldParts = [];
   final List<FloorBlock> _blocks = [];
   final List<_Spikes> _spikes = [];
   final Map<_Ground, double> _stones = {};
@@ -142,12 +174,18 @@ class Zone11Controller extends ZoneBase {
   // Sakrash qayerdan boshlanganini eslab qolish
   bool _canTakeoff = false;
   double _floorX = 0;
+  double _prevCx = 0; // devorga qaysi tomondan kelganini bilish uchun
 
   static const Color _green = Color(0xFF16A34A);
   static const Color _red = Color(0xFFDC2626);
 
   double get _gy => game.groundY;
-  double _startX(int level) => level == 2 ? 1350 : game.startPos.x;
+  double get _ceilY => min(190.0, _gy - 250);
+  double get _rightWallX => max(game.size.x - _sideW, 1260.0);
+  double get _doorX3 => min(1180.0, _rightWallX - 68);
+  double _startX(int level) => level == 2
+      ? min(1350.0, _rightWallX - 70)
+      : max(game.startPos.x, _sideW + 8);
 
   @override
   void load() {
@@ -162,17 +200,58 @@ class Zone11Controller extends ZoneBase {
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1400;
+
+    RectangleComponent box(Color c, int priority) =>
+        RectangleComponent(paint: Paint()..color = c, priority: priority);
+    const black = Color(0xFF050505);
+    _topL = box(black, 20);
+    _topR = box(black, 20);
+    _left = box(black, 20);
+    _right = box(black, 20);
+    _floorHole = box(const Color(0xFFF9B707), 3);
+    _fade = box(const Color(0x00050505), 50);
+    _lift = _Lift();
+    game.addAll([_floorHole, _lift, _topL, _topR, _left, _right, _fade]);
     reset();
   }
 
-  void _add(PositionComponent c, double off) {
-    c.position.y += off;
+  /// Devorlar, ochilgan yo'llar va qorayishni joylashtiradi.
+  void _layout() {
+    final w = max(game.size.x, _rightWallX + _sideW);
+    final h = _gy - _ceilY + 1500;
+    final gapL = _ceilHole > 0.5 ? _liftX - _ceilHole / 2 : w;
+    final gapR = _ceilHole > 0.5 ? _liftX + _ceilHole / 2 : w;
+    _topL.position.setValues(0, -500);
+    _topL.size.setValues(gapL, _ceilY + 500);
+    _topR.position.setValues(gapR, -500);
+    _topR.size.setValues(max(0.0, w - gapR), _ceilY + 500);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, h);
+    _right.position.setValues(_rightWallX, _ceilY - 1);
+    _right.size.setValues(w - _rightWallX, h);
+    _floorHole.position.setValues(_liftX - _floorGap / 2, _gy - 1);
+    _floorHole.size.setValues(_floorGap, _floorGap > 0.5 ? 700 : 0);
+    _fade.position.setValues(0, -500);
+    _fade.size.setValues(w, 2000);
+  }
+
+  void _setFade(double a) => _fade.paint = Paint()
+    ..color = const Color(0xFF050505).withValues(alpha: a.clamp(0.0, 1.0).toDouble());
+
+  /// O'yinchi yon devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = _rightWallX - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
+  }
+
+  void _add(PositionComponent c) {
     _parts.add(c);
     game.add(c);
   }
 
-  void _build(int level, double off) {
+  void _build(int level) {
     _segments.clear();
     _spikes.clear();
     _stones.clear();
@@ -212,7 +291,7 @@ class Zone11Controller extends ZoneBase {
       ]);
 
       // Kinobkalar (tegilmadi)
-      _button = _Button(20, _gy, _green);
+      _button = _Button(56, _gy, _green); // chap devor ostida qolmasin
       _bomb = _Button(1080, _gy, _red)..visible = false;
     } else {
       _segments.addAll([[0, 300], [760, 960], [1045, 2000]]);
@@ -224,20 +303,20 @@ class Zone11Controller extends ZoneBase {
     }
 
     for (final s in _segments) {
-      _add(_Ground(s[0], _gy, s[1] - s[0], _black, const Color(0xFF050505)), off);
+      _add(_Ground(s[0], _gy, s[1] - s[0], _black, const Color(0xFF050505)));
     }
     for (final s in _stones.keys) {
-      _add(s, off);
+      _add(s);
     }
     for (final s in _spikes) {
-      _add(s, off);
+      _add(s);
     }
     for (final w in _walls) {
-      _add(w, off);
+      _add(w);
     }
-    if (_collapse != null) _add(_collapse!, off);
-    if (_button != null) _add(_button!, off);
-    if (_bomb != null) _add(_bomb!, off);
+    if (_collapse != null) _add(_collapse!);
+    if (_button != null) _add(_button!);
+    if (_bomb != null) _add(_bomb!);
   }
 
   FloorBlock _block(double x, double width, double height) {
@@ -278,11 +357,10 @@ class Zone11Controller extends ZoneBase {
 
   @override
   void reset() {
-    for (final c in [..._parts, ..._oldParts]) {
+    for (final c in _parts) {
       c.removeFromParent();
     }
     _parts.clear();
-    _oldParts = [];
     _clearBlocks();
 
     _level = 1;
@@ -290,79 +368,164 @@ class Zone11Controller extends ZoneBase {
     _edgeTime = 0;
     _fallX = null;
     _onGround = true;
-    _slide = -1;
+    _liftPhase = 0;
+    _liftT = 0;
+    _ceilHole = _floorGap = 0;
+    _lift.visible = false;
+    _setFade(0);
     _doorFled = false;
     _swapped = false;
     _canTakeoff = false;
 
-    _build(_level, 0);
+    _build(_level);
     _solidify();
+    _layout();
 
     game.finishDoor.isOpen = false;
     game.finishDoor.openProgress = 0;
-    game.finishDoor.position.setValues(_level == 3 ? 1180 : -2000, _gy - 76);
+    game.finishDoor.position.setValues(_level == 3 ? _doorX3 : -2000, _gy - 76);
     game.player.position.setValues(_startX(_level), game.startPos.y);
   }
 
   @override
-  bool get canFinish => _level == 3 && _slide < 0 && _doorFled;
+  bool get canFinish => _level == 3 && _liftPhase == 0 && _doorFled;
 
   void _die(String message) {
     game.onBanner?.call(message);
     game.respawnPlayer();
   }
 
-  void _goUp() {
-    _level++;
-    _oldParts = [..._parts];
-    _parts.clear();
-    _clearBlocks();
-    _build(_level, -_slideH);
-    if (_level == 3) game.finishDoor.position.setValues(1180, _gy - 76 - _slideH);
+  void _startLift(_Button button) {
+    button.visible = false;
+    _liftX = button.position.x + button.size.x / 2;
     _from.setFrom(game.player.position);
-    _slide = 0;
-    _lastOff = 0;
+    _liftPhase = 1;
+    _liftT = 0;
     _canTakeoff = false;
-    game.onBanner?.call('$_level-qavatga!');
+    _fallX = null;
+    _lift
+      ..visible = true
+      ..fade = 1
+      ..cx = _liftX
+      ..top = _gy
+      ..foot = _gy;
+    game.onBanner?.call('Lift!');
   }
 
-  void _updateSlide(double dt) {
-    final p = game.player;
-    _slide += dt / _slideTime;
-    final t = _slide.clamp(0.0, 1.0).toDouble();
-    final off = _slideH * t * t * (3 - 2 * t);
-    final step = off - _lastOff;
-    _lastOff = off;
-
-    for (final c in [..._parts, ..._oldParts]) {
-      c.position.y += step;
+  /// Keyingi qavatni quradi (ekran qora paytida).
+  void _nextFloor() {
+    _level++;
+    for (final c in _parts) {
+      c.removeFromParent();
     }
-    if (_level == 3) game.finishDoor.position.y += step;
+    _parts.clear();
+    _clearBlocks();
+    _build(_level);
+    if (_level == 3) game.finishDoor.position.setValues(_doorX3, _gy - 76);
+    _ceilHole = 0;
+    _floorGap = _holeW;
+    _liftX = _startX(_level) + game.player.size.x / 2;
+    _lift
+      ..cx = _liftX
+      ..top = _gy + 260
+      ..foot = _gy + 700;
+    game.onBanner?.call('$_level-qavat!');
+  }
 
-    p.position.x = _from.x + (_startX(_level) - _from.x) * t;
-    p.position.y = _from.y + (game.startPos.y - _from.y) * t - 4 * 160 * t * (1 - t);
+  void _ride(double x, double top) {
+    final p = game.player;
+    _lift.top = top;
+    p.position.x = x;
+    p.position.y = top - p.size.y;
     p.vy = 0;
-    p.grounded = false;
+    p.grounded = true;
+  }
 
-    if (t >= 1) {
-      for (final c in _oldParts) {
-        c.removeFromParent();
-      }
-      _oldParts = [];
-      _solidify();
-      _slide = -1;
+  double _ease(double t) => t * t * (3 - 2 * t);
+
+  void _updateLift(double dt) {
+    final p = game.player;
+    _liftT += dt;
+    double k(double time) => (_liftT / time).clamp(0.0, 1.0).toDouble();
+    void next() {
+      _liftPhase++;
+      _liftT = 0;
+    }
+
+    final centerPos = _liftX - p.size.x / 2;
+    switch (_liftPhase) {
+      case 1: // lift yerdan chiqadi, tepada yo'l ochiladi
+        final t = _ease(k(_appearTime));
+        _ceilHole = _holeW * t;
+        _ride(_from.x + (centerPos - _from.x) * t, _gy - 30 * t);
+        if (_liftT >= _appearTime) next();
+      case 2: // tepaga ko'tarilib, ko'rinmay ketadi
+        final t = _ease(k(_riseTime));
+        final end = -40.0;
+        _ride(centerPos, _gy - 30 + (end - (_gy - 30)) * t);
+        if (_liftT >= _riseTime) next();
+      case 3: // ekran qorayadi
+        _ride(centerPos, _lift.top);
+        _setFade(k(_fadeTime));
+        if (_liftT >= _fadeTime) {
+          _nextFloor();
+          _ride(_liftX - p.size.x / 2, _lift.top);
+          next();
+        }
+      case 4: // yangi qavatga pastdan chiqib keladi
+        _setFade(1 - k(_fadeTime));
+        final t = _ease(k(_arriveTime));
+        _ride(centerPos, _gy + 260 * (1 - t));
+        if (_liftT >= _arriveTime) {
+          _solidify();
+          _onGround = true;
+          next();
+        }
+      case 5: // lift sekin yo'qoladi, yo'l yopiladi
+        final t = _ease(k(_closeTime));
+        _lift
+          ..top = _gy + 30 * t
+          ..fade = 1 - t;
+        _floorGap = _holeW * (1 - t);
+        if (_liftT >= _closeTime) {
+          _liftPhase = 0;
+          _floorGap = 0;
+          _lift.visible = false;
+        }
+    }
+  }
+
+  /// Tayoq (devor) qattiq: o'ldirmaydi, faqat to'sib turadi.
+  void _collide(_Wall w) {
+    final p = game.player;
+    final r = w.toRect();
+    final left = p.position.x + p.size.x * 0.3;
+    final right = p.position.x + p.size.x * 0.7;
+    final bottom = p.position.y + p.size.y;
+    if (right <= r.left || left >= r.right || bottom <= r.top) return;
+
+    if (p.vy >= 0 && bottom <= r.top + 14) {
+      // tepasida turadi
+      p.position.y = r.top - p.size.y;
+      p.vy = 0;
       p.grounded = true;
-      _onGround = true;
+    } else if (_prevCx < r.center.dx) {
+      p.position.x = r.left - p.size.x * 0.7;
+    } else {
+      p.position.x = r.right - p.size.x * 0.3;
     }
   }
 
   @override
   void update(double dt) {
     if (game.finished || game.enteringDoor) return;
-    if (_slide >= 0) {
-      _updateSlide(dt);
-      return;
+    if (_liftPhase > 0) {
+      _updateLift(dt);
+      _layout();
+      if (_liftPhase > 0 && _liftPhase < 5) return;
     }
+    _layout();
+    _keepInside();
 
     final p = game.player;
     final cx = p.position.x + p.size.x * 0.5;
@@ -415,11 +578,9 @@ class Zone11Controller extends ZoneBase {
       }
       if (!w.up) continue;
       w.timer = max(0.0, w.timer - dt);
-      if (body.overlaps(w.toRect())) {
-        _die('Tayoqqa urildingiz!');
-        return;
-      }
+      _collide(w);
     }
+    _prevCx = p.position.x + p.size.x * 0.5;
 
     // Qulaydigan toshlar
     for (final s in _stones.keys.toList()) {
@@ -491,7 +652,7 @@ class Zone11Controller extends ZoneBase {
       return;
     }
     if (_button != null && _button!.visible && body.overlaps(_button!.toRect())) {
-      _goUp();
+      _startLift(_button!);
       return;
     }
 
@@ -501,12 +662,12 @@ class Zone11Controller extends ZoneBase {
         c.visible = false;
         _removeBlock(_collapseBlock!);
       }
-      if (p.position.x + p.size.x >= 1172) {
+      if (p.position.x + p.size.x >= _doorX3 - 8) {
         _doorFled = true;
-        game.finishDoor.position.x = 30;
+        game.finishDoor.position.x = _sideW + 8;
         final bomb = _Button(body.right + 10, _gy, _red);
         _bomb = bomb;
-        _add(bomb, 0);
+        _add(bomb);
         for (final s in _stones.keys.toList()) {
           if (!s.visible) _stoneBlocks[s] = _block(s.position.x, s.size.x, 16);
           s.visible = true;

@@ -51,6 +51,14 @@ class Zone5Button extends PositionComponent {
 class Zone5Controller extends ZoneBase {
   Zone5Controller(super.game);
 
+  // ===== DEVORLAR =====
+  static const double _sideW = 48; // yon devorlar kengligi
+  static const double _ceilY = 190; // tepa devorning pastki cheti
+
+  // ===== KNOPKALAR (chap devorga tegmasligi uchun o'ngga surilgan) =====
+  static const double _clearX = 100; // oldin 52 edi
+  static const double _bombX = 190; // oldin 156 edi
+
   static const double _walkBeforeSpikes = 140;
   static const double _spikeAhead = 180;
   static const double _secondWaveDistance = 140;
@@ -64,10 +72,18 @@ class Zone5Controller extends ZoneBase {
   static const double _hiddenTime = 2.5;
   static const double _riseTime = 0.25;
   static const double _upTime = 1.5;
-  static const double _pitX = 1270;
   static const double _pitWidth = 100;
 
-  static const _boxAreas = [(524.0, 132.0), (974.0, 196.0)];
+  /// Eshik, chuqur va qutilar shuncha chapga suriladi,
+  /// shunda eshik o'ng devorga tegmaydi.
+  double _shift = 70;
+
+  double get _doorX => 1380 - _shift;
+  double get _pitX => 1270 - _shift;
+  List<(double, double)> get _boxAreas =>
+      [(524.0 - _shift, 132.0), (974.0 - _shift, 196.0)];
+
+  late RectangleComponent _top, _left, _right;
 
   final List<FloorBlock> _boxes = [];
   final List<PixelSpike> _timedSpikes = [];
@@ -87,6 +103,9 @@ class Zone5Controller extends ZoneBase {
   void load() {
     final gy = game.groundY;
 
+    // tor ekranda ko'proq suriladi
+    _shift = (1380 + 56 + 30 + _sideW - game.size.x).clamp(70.0, 200.0);
+
     game.add(
       RectangleComponent(
         position: Vector2(0, -500),
@@ -100,13 +119,41 @@ class Zone5Controller extends ZoneBase {
     _addBlock(_pitX + _pitWidth, gy, 2400 - _pitX - _pitWidth, 700);
 
     game.finishDoor = FinishDoorComponent(
-      position: Vector2(1380, gy - 76),
+      position: Vector2(_doorX, gy - 76),
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
-    game.maxPlayerX = 1430;
+
+    RectangleComponent black() => RectangleComponent(
+          paint: Paint()..color = const Color(0xFF050505),
+          priority: 20,
+        );
+    _top = black();
+    _left = black();
+    _right = black();
+    game.add(_top);
+    game.add(_left);
+    game.add(_right);
 
     reset();
+  }
+
+  /// Devorlar ekran o'lchamiga moslashadi.
+  void _layoutWalls() {
+    final w = game.size.x;
+    _top.size.setValues(w, _ceilY);
+    _left.position.setValues(0, _ceilY - 1);
+    _left.size.setValues(_sideW, game.groundY - _ceilY + 1);
+    _right.position.setValues(w - _sideW, _ceilY - 1);
+    _right.size.setValues(_sideW, game.groundY - _ceilY + 1);
+  }
+
+  /// O'yinchi devorlar orasida qoladi.
+  void _keepInside() {
+    final p = game.player;
+    final maxX = game.size.x - _sideW - p.size.x;
+    game.maxPlayerX = maxX;
+    p.position.x = p.position.x.clamp(_sideW, maxX);
   }
 
   @override
@@ -166,7 +213,7 @@ class Zone5Controller extends ZoneBase {
 
     for (var i = 0; i < 26; i++) {
       final s = PixelSpike(
-        position: Vector2(659.0 + i * 12, gy),
+        position: Vector2(659.0 - _shift + i * 12, gy),
         size: Vector2(12, 20),
       )..scale = Vector2(1, 0);
       _timedSpikes.add(s);
@@ -259,7 +306,9 @@ class Zone5Controller extends ZoneBase {
 
   @override
   void update(double dt) {
+    _layoutWalls();
     if (game.finished || game.enteringDoor) return;
+    _keepInside();
 
     _collideBoxes();
 
@@ -271,9 +320,6 @@ class Zone5Controller extends ZoneBase {
     final right = p.position.x + p.size.x * 0.75;
 
     final spawnX = _spawnX ??= centerX;
-
-    const clearX = 52.0;
-    const bombX = 156.0;
 
     _updateCourse(dt);
 
@@ -290,7 +336,7 @@ class Zone5Controller extends ZoneBase {
         _addSpike(_spikeCenterX + i * 12);
       }
 
-      _bombButton = Zone5Button(centerX: bombX, groundY: gy);
+      _bombButton = Zone5Button(centerX: _bombX, groundY: gy);
       game.add(_bombButton!);
       game.onBanner?.call('Oldinda tikan! Sakrab o\'t!');
     }
@@ -303,7 +349,7 @@ class Zone5Controller extends ZoneBase {
         _addSpike(_spikeCenterX + 24 + i * 12);
       }
 
-      _clearButton = Zone5Button(centerX: clearX, groundY: gy);
+      _clearButton = Zone5Button(centerX: _clearX, groundY: gy);
       game.add(_clearButton!);
       game.onBanner?.call('Tikanlar ko\'paydi! Orqaga qara!');
     }

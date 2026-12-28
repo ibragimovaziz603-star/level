@@ -1,4 +1,5 @@
 import 'package:flame/components.dart';
+import 'package:flutter/material.dart';
 import '../game/devil_game.dart';
 import '../game/blocks.dart';
 import '../game/entities.dart';
@@ -6,6 +7,12 @@ import 'zone_base.dart';
 
 class Zone1Controller extends ZoneBase {
   Zone1Controller(super.game);
+
+  // ===== Yopiq xona: shift va yon devorlar =====
+  static const double _roomLeft = 20.0; // chap devorning ichki qirrasi
+  static const double _roomRight = 1250.0; // o'ng devorning ichki qirrasi
+  static const double _roomHeight = 235.0; // yerdan shiftgacha balandlik
+  static const Color _wallColor = Color(0xFF050505);
 
   bool _secondTrapActive = false;
   bool _secondTrapCompleted = false;
@@ -37,6 +44,44 @@ class Zone1Controller extends ZoneBase {
       size: Vector2(56, 76),
     );
     game.add(game.finishDoor);
+
+    // Devorlar yer bloklaridan KEYIN qo'shiladi — shuning uchun
+    // blocks[1] va blocks[3] indekslari o'zgarmaydi.
+    _buildRoom();
+  }
+
+  /// Tepa va yon tomonlarni qora devor bilan yopadi (xona ko'rinishi).
+  void _buildRoom() {
+    final gy = game.groundY;
+    final ceilingY = gy - _roomHeight;
+
+    // Shift — faqat ko'rinish (o'yinchi unga yetmaydi)
+    game.add(
+      RectangleComponent(
+        position: Vector2(-3000.0, -3000.0),
+        size: Vector2(8000.0, 3000.0 + ceilingY),
+        paint: Paint()..color = _wallColor,
+        priority: 1,
+      ),
+    );
+
+    // Chap va o'ng devorlar — qattiq (o'yinchi ichiga kira olmaydi)
+    FloorBlock wall(double x, double w) {
+      final top = ceilingY - 100.0; // shift bilan birlashib ketadi
+      final b = FloorBlock(
+        baseX: x,
+        baseY: top,
+        baseWidth: w,
+        height: gy + 700.0 - top,
+        showSteps: false,
+      );
+      game.blocks.add(b);
+      game.add(b);
+      return b;
+    }
+
+    wall(-400.0, _roomLeft + 400.0);
+    wall(_roomRight, 800.0);
   }
 
   @override
